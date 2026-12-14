@@ -1,0 +1,30 @@
+// Plays thousands of random games (with random settings and random players quitting)
+// and checks the rules never break. Run: npm test
+import Engine from '../src/engine.js';
+const assert = (c, m) => { if (!c) throw new Error(m); };
+let games = 0, calls = 0, quits = 0;
+for (let t = 0; t < 3000; t++) {
+  const n = 2 + (t % 3), g = Engine.fresh('X', 'p0', null), s = Engine.freshSecret('X');
+  const C = 2 + (t % 7), B = Math.min(1 + (t % 3), C - 1);
+  assert(!Engine.settings(g, { lives: 1 + (t % 5), chambers: C, bullets: B }), 'settings');
+  for (let i = 0; i < n; i++) g.players.push({ id: 'p' + i, name: 'P' + i, lives: g.lives, alive: true, pulls: 0, cards: 0 });
+  assert(!Engine.start(g, s), 'start');
+  let steps = 0;
+  while (g.status === 'playing') {
+    assert(++steps < 5000, 'stuck');
+    const pid = g.turn, me = g.players.find(p => p.id === pid);
+    assert(me && me.alive, 'turn belongs to a live player');
+    for (const p of g.players) if (p.alive) assert((s.hands[p.id] || []).length === p.cards, 'card count');
+    const other = g.players.find(p => p.id !== pid);
+    assert(Engine.act(g, s, other.id, { kind: 'call' }).err, 'out-of-turn move rejected');
+    if (Math.random() < (t % 2 ? 0.01 : 0.1) && n > 2) { const q = g.players.filter(p => p.alive)[0]; Engine.forfeit(g, s, q.id); quits++; continue; }
+    const hand = s.hands[pid], canCall = g.last && g.last.by !== pid;
+    let r;
+    if (hand.length && (!canCall || Math.random() < 0.6)) r = Engine.act(g, s, pid, { kind: 'play', ids: hand.slice(0, 1 + Math.floor(Math.random() * Math.min(3, hand.length))).map(c => c.id) });
+    else { assert(canCall, `no legal move for ${pid}`); r = Engine.act(g, s, pid, { kind: 'call' }); calls++; }
+    assert(!r.err, r.err);
+  }
+  assert(g.players.filter(p => p.alive).length === 1 && g.winner, 'one winner');
+  games++;
+}
+console.log(`ok: ${games} games, ${calls} challenges, ${quits} mid-game quits, no rule violations`);

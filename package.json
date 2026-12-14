@@ -1,0 +1,16 @@
+{
+  "name": "liars-table",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-time multiplayer bluffing card game for 2-4 players, on Cloudflare Workers and Durable Objects.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node test/engine.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
+  },
+  "license": "MIT"
+}
