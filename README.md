@@ -62,7 +62,7 @@ npm test        # plays thousands of random games and checks the rules hold
 - Or call liar on the previous player. If any revealed card is wrong, the player who played them pulls the trigger. If they all match, the caller does.
 - A hit costs a life and reloads the gun. Lose every life and you're out. The last player standing wins.
 - The host sets lives (1–5), chambers (2–8) and bullets (1–3) in the lobby, and can end a match at any time.
-- Turns go in the order of the lobby's player list. The host can drag players (or use ↑ ↓) to change it.
+- Turns go in the order of the lobby's player list. Seats are shuffled when players join and before each rematch; the host can drag players (or use ↑ ↓) to change it.
 
 ## Files
 

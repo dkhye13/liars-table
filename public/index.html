@@ -99,7 +99,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
     <div class="row"><h2 class="grow">Players</h2><span class="dim small" id="pcount"></span></div>
     <ul class="plist" id="lplayers"></ul>
     <div id="hostctl" hidden style="display:grid;gap:10px">
-      <p class="small dim" style="margin:0">Drag players (or use ↑ ↓) to set the turn order.</p>
+      <p class="small dim" style="margin:0">Seats are shuffled for each match. Drag players (or use ↑ ↓) to change the turn order.</p>
       <div class="sets">
         <label>Lives each<select id="lives"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
         <label>Chambers<select id="chambers"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label>
@@ -422,22 +422,24 @@ function cylinder(state, n) {
   }).join('');
   return `<svg viewBox="0 0 120 120" class="${state === 'spin' ? 'spin' : state === 'hit' ? 'shake' : ''}" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#5b6169" stroke="#2b2f34" stroke-width="4"/><circle cx="60" cy="60" r="8" fill="#2b2f34"/>${holes}</svg>`;
 }
-// Gunshot sound, synthesized (decaying noise through a closing low-pass). Browsers only allow
+// Sounds, synthesized as decaying noise through a filter. Browsers only allow
 // audio after a user gesture, so the context is unlocked on the first tap/keypress.
 let actx = null;
 const unlockAudio = () => { try { actx = actx || new AudioContext(); actx.resume(); } catch {} };
 document.addEventListener('pointerdown', unlockAudio);
 document.addEventListener('keydown', unlockAudio);
-function bangSound() {
+function noise(dur, type, f0, f1, gain) {
   if (!actx || actx.state !== 'running') return;
-  const t = actx.currentTime, len = actx.sampleRate * 0.8 | 0, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+  const t = actx.currentTime, len = actx.sampleRate * dur | 0, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 4;
-  const src = actx.createBufferSource(), lp = actx.createBiquadFilter(), vol = actx.createGain();
-  src.buffer = buf; lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(5000, t); lp.frequency.exponentialRampToValueAtTime(250, t + 0.5);
-  vol.gain.value = 0.9;
-  src.connect(lp).connect(vol).connect(actx.destination); src.start(t);
+  const src = actx.createBufferSource(), f = actx.createBiquadFilter(), vol = actx.createGain();
+  src.buffer = buf; f.type = type;
+  f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.6);
+  vol.gain.value = gain;
+  src.connect(f).connect(vol).connect(actx.destination); src.start(t);
 }
+const bangSound = () => noise(0.8, 'lowpass', 5000, 250, 0.9);  // gunshot
+const clickSound = () => noise(0.05, 'highpass', 2000, 2000, 0.7); // dry hammer on an empty chamber
 function playFx(rv) {
   closeFx();
   const you = rv.loser === S.pid, L = you ? 'You' : pname(rv.loser);
@@ -457,6 +459,7 @@ function playFx(rv) {
       const what = rv.out ? (you ? 'You are eliminated.' : `${L} is eliminated.`) : `${L} ${you ? 'lose' : 'loses'} a life · ${rv.lives} left`;
       stage(`${cylinder('hit', rv.chambers)}<div class="res bang">BANG!</div><div class="sub">${esc(what)}</div>`);
     } else {
+      clickSound();
       stage(`${cylinder('empty', rv.chambers)}<div class="res click">click.</div><div class="sub">${esc(L)} ${you ? 'survive' : 'survives'}. Chamber ${rv.pull || '?'} of ${rv.chambers || 6} was empty.</div>`);
     }
     at(3200, closeFx);

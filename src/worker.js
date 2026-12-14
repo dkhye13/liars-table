@@ -201,7 +201,7 @@ export class Hub extends DurableObject {
         if (g.players.length >= MAX_PLAYERS) return err(`That room is full (${MAX_PLAYERS} players).`);
         const old = sess.code && this.rooms.get(sess.code);
         if (old && old !== room) this.removeFromRoom(old, sess.pid, 'left the match');
-        g.players.push({ id: sess.pid, name, lives: g.lives, alive: true, pulls: 0, cards: 0 });
+        g.players.splice(rand(g.players.length + 1), 0, { id: sess.pid, name, lives: g.lives, alive: true, pulls: 0, cards: 0 }); // random seat
       } else if (g.status === 'lobby') {
         g.players.find(p => p.id === sess.pid).name = name;
       }

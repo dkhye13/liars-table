@@ -116,6 +116,7 @@ const Engine = (() => {
 
   function toLobby(g, s) {
     Object.assign(g, { status: 'lobby', round: 0, target: null, turn: null, last: null, pile: 0, reveal: null, winner: null, log: [] });
+    shuffle(g.players); // fresh seating each match; the host can still reorder in the lobby
     for (const p of g.players) { p.lives = g.lives; p.alive = true; p.pulls = 0; p.cards = 0; }
     s.hands = {}; s.last = []; s.bullet = {};
   }
