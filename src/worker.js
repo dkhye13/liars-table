@@ -225,6 +225,12 @@ export class Hub extends DurableObject {
         const e = Engine.settings(g, m); if (e) return err(e);
         break;
       }
+      case 'order': {
+        if (!hostOnly()) return;
+        if (g.status !== 'lobby') return err('The order can only change in the lobby.');
+        const e = Engine.reorder(g, m.ids); if (e) return err(e);
+        break;
+      }
       case 'start': {
         if (!hostOnly()) return;
         const e = Engine.start(g, s); if (e) return err(e);

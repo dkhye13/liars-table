@@ -2,6 +2,13 @@
 // and checks the rules never break. Run: npm test
 import Engine from '../src/engine.js';
 const assert = (c, m) => { if (!c) throw new Error(m); };
+{ // lobby reorder
+  const g = Engine.fresh('X', 'a', null);
+  for (const id of ['a', 'b', 'c']) g.players.push({ id, name: id });
+  assert(!Engine.reorder(g, ['c', 'a', 'b']) && g.players.map(p => p.id).join() === 'c,a,b', 'reorder');
+  for (const bad of [['a', 'b'], ['a', 'a', 'b'], ['a', 'b', 'x'], 'abc', null]) assert(Engine.reorder(g, bad), 'reject ' + JSON.stringify(bad));
+  assert(g.players.map(p => p.id).join() === 'c,a,b', 'rejected reorder leaves order alone');
+}
 let games = 0, calls = 0, quits = 0;
 for (let t = 0; t < 3000; t++) {
   const n = 2 + (t % 3), g = Engine.fresh('X', 'p0', null), s = Engine.freshSecret('X');

@@ -156,7 +156,14 @@ const Engine = (() => {
     for (const p of g.players) p.lives = L;
     return null;
   }
-  return { fresh, freshSecret, start, act, toLobby, end, settings, forfeit, nextTurn, RANKS, rid };
+  // Host sets the seating (turn) order in the lobby. `ids` must be a permutation of the players.
+  function reorder(g, ids) {
+    if (!Array.isArray(ids) || ids.length !== g.players.length || new Set(ids).size !== ids.length || !ids.every(id => P(g, id)))
+      return 'The player list changed. Try again.';
+    g.players = ids.map(id => P(g, id));
+    return null;
+  }
+  return { fresh, freshSecret, start, act, toLobby, end, settings, reorder, forfeit, nextTurn, RANKS, rid };
 })();
 
 export default Engine;

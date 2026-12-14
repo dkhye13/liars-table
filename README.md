@@ -21,9 +21,11 @@ It runs on **Cloudflare Workers** (free plan is enough). A Worker serves the pag
 4. Check the settings:
    - **Project name:** `liars-table` (it must match `"name"` in `wrangler.json`)
    - **Build command:** leave empty
-   - **Deploy command:** `npx wrangler deploy`
+   - **Deploy command:** `npx wrangler deploy` (the default; if the field isn't shown, it's already set)
    - **Root directory:** leave as `/`
 5. Click **Save and Deploy**.
+
+If the page asks for a **Framework preset** or **Build output directory**, you're in the Pages setup, which can't run this game. Go back and use **Import a repository** under Workers.
 
 When the build finishes, Cloudflare shows your game's address, like `https://liars-table.YOUR-NAME.workers.dev`. Open it, enter your name, press **Create room** and send the invite link.
 
@@ -60,6 +62,7 @@ npm test        # plays thousands of random games and checks the rules hold
 - Or call liar on the previous player. If any revealed card is wrong, the player who played them pulls the trigger. If they all match, the caller does.
 - A hit costs a life and reloads the gun. Lose every life and you're out. The last player standing wins.
 - The host sets lives (1–5), chambers (2–8) and bullets (1–3) in the lobby, and can end a match at any time.
+- Turns go in the order of the lobby's player list. The host can drag players (or use ↑ ↓) to change it.
 
 ## Files
 

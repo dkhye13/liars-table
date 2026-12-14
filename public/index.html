@@ -63,7 +63,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
       <li>Each round has a target rank. On your turn, play 1–3 cards face down and claim they are the target. Jokers count as any rank.</li>
       <li>Or call liar on the previous player. The cards are revealed: if any card is wrong, the player who played them pulls the trigger; if all match, the caller does.</li>
       <li>Each player has a revolver (by default one bullet in six chambers). A hit costs a life and the gun is reloaded. Lose every life and you're out. Last player standing wins.</li>
-      <li>The host sets lives, chambers and bullets in the lobby, and can end a match at any time.</li>
+      <li>The host sets lives, chambers, bullets and the turn order in the lobby, and can end a match at any time.</li>
       <li>No account needed: create a room, send the link, and everyone plays from their own browser.</li>
     </ul>
   </div>
@@ -75,6 +75,10 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 #invite{flex:1;font-size:14px}
 .plist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .plist li{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#15181b;flex-wrap:wrap}
+.plist li[draggable=true]{cursor:grab}
+.plist li.over{border-color:var(--acc)}
+.plist .grip{color:var(--dim)}
+.plist [data-move]{min-height:36px;padding:0 10px}
 .dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}
 .dot.on{background:var(--ok)}
 .tag{font-size:13px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:0 8px}
@@ -95,6 +99,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
     <div class="row"><h2 class="grow">Players</h2><span class="dim small" id="pcount"></span></div>
     <ul class="plist" id="lplayers"></ul>
     <div id="hostctl" hidden style="display:grid;gap:10px">
+      <p class="small dim" style="margin:0">Drag players (or use ↑ ↓) to set the turn order.</p>
       <div class="sets">
         <label>Lives each<select id="lives"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></label>
         <label>Chambers<select id="chambers"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option></select></label>
@@ -316,8 +321,9 @@ function renderLobby() {
   $('invite').value = S.code ? `${location.origin}/r/${S.code}` : '';
   const ps = g ? g.players : [];
   $('pcount').textContent = `${ps.length} / 4`;
-  $('lplayers').innerHTML = ps.map(p => `<li>${onlineDot(p.id)}<span class="grow">${esc(p.name)}</span>${p.id === g.host ? '<span class="tag">host</span>' : ''}${p.id === S.pid ? '<span class="tag">you</span>' : ''}${isHost() && p.id !== S.pid ? `<button data-kick="${esc(p.id)}" style="min-height:36px">Remove</button>` : ''}</li>`).join('');
   const host = isHost();
+  const mv = (p, i, d, label) => `<button data-move="${d}" aria-label="Move ${esc(p.name)} ${label}" ${S.pending || !ps[i + d] ? 'disabled' : ''}>${d < 0 ? '↑' : '↓'}</button>`;
+  $('lplayers').innerHTML = ps.map((p, i) => `<li${host ? ` draggable="true" data-pid="${esc(p.id)}"` : ''}>${host ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="dim small">${i + 1}</span>${onlineDot(p.id)}<span class="grow">${esc(p.name)}</span>${p.id === g.host ? '<span class="tag">host</span>' : ''}${p.id === S.pid ? '<span class="tag">you</span>' : ''}${host && ps.length > 1 ? mv(p, i, -1, 'up') + mv(p, i, 1, 'down') : ''}${host && p.id !== S.pid ? `<button data-kick="${esc(p.id)}" style="min-height:36px">Remove</button>` : ''}</li>`).join('');
   $('hostctl').hidden = !host;
   if (g) {
     const C = g.chambers || 6, B = g.bullets || 1, L = g.lives || 2;
@@ -416,6 +422,22 @@ function cylinder(state, n) {
   }).join('');
   return `<svg viewBox="0 0 120 120" class="${state === 'spin' ? 'spin' : state === 'hit' ? 'shake' : ''}" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="#5b6169" stroke="#2b2f34" stroke-width="4"/><circle cx="60" cy="60" r="8" fill="#2b2f34"/>${holes}</svg>`;
 }
+// Gunshot sound, synthesized (decaying noise through a closing low-pass). Browsers only allow
+// audio after a user gesture, so the context is unlocked on the first tap/keypress.
+let actx = null;
+const unlockAudio = () => { try { actx = actx || new AudioContext(); actx.resume(); } catch {} };
+document.addEventListener('pointerdown', unlockAudio);
+document.addEventListener('keydown', unlockAudio);
+function bangSound() {
+  if (!actx || actx.state !== 'running') return;
+  const t = actx.currentTime, len = actx.sampleRate * 0.8 | 0, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 4;
+  const src = actx.createBufferSource(), lp = actx.createBiquadFilter(), vol = actx.createGain();
+  src.buffer = buf; lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(5000, t); lp.frequency.exponentialRampToValueAtTime(250, t + 0.5);
+  vol.gain.value = 0.9;
+  src.connect(lp).connect(vol).connect(actx.destination); src.start(t);
+}
 function playFx(rv) {
   closeFx();
   const you = rv.loser === S.pid, L = you ? 'You' : pname(rv.loser);
@@ -429,6 +451,7 @@ function playFx(rv) {
   ['3', '2', '1'].forEach((n, i) => at(1800 + i * 850, () => stage(`${cylinder('spin', rv.chambers)}<div class="num">${n}</div>`)));
   at(1800 + 3 * 850, () => {
     if (rv.hit) {
+      bangSound();
       const f = document.createElement('div'); f.className = 'flash'; document.body.appendChild(f);
       at(1100, () => f.remove());
       const what = rv.out ? (you ? 'You are eliminated.' : `${L} is eliminated.`) : `${L} ${you ? 'lose' : 'loses'} a life · ${rv.lives} left`;
@@ -478,6 +501,35 @@ function sendSettings() {
 }
 for (const id of ['lives', 'chambers', 'bullets']) $(id).addEventListener('change', sendSettings);
 $('start').addEventListener('click', () => act('start'));
+// Lobby turn order: drag a player onto another to take its place, or use the ↑/↓ buttons.
+const lp = $('lplayers'), order = () => S.game.players.map(p => p.id);
+let dragPid = null;
+const clearOver = () => lp.querySelectorAll('.over').forEach(x => x.classList.remove('over'));
+lp.addEventListener('dragstart', e => {
+  const li = e.target.closest('[data-pid]');
+  if (!li || S.pending) return e.preventDefault();
+  dragPid = li.dataset.pid; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragPid);
+});
+lp.addEventListener('dragover', e => {
+  const li = e.target.closest('[data-pid]'); if (!dragPid || !li) return;
+  e.preventDefault(); clearOver(); li.classList.add('over');
+});
+lp.addEventListener('dragend', () => { dragPid = null; clearOver(); });
+lp.addEventListener('drop', e => {
+  e.preventDefault(); clearOver();
+  const li = e.target.closest('[data-pid]'), from = dragPid; dragPid = null;
+  if (!li || !from || li.dataset.pid === from) return;
+  const ids = order(), to = ids.indexOf(li.dataset.pid);
+  ids.splice(ids.indexOf(from), 1); ids.splice(to, 0, from);
+  act('order', { ids });
+});
+lp.addEventListener('click', e => {
+  const b = e.target.closest('[data-move]'); if (!b || b.disabled) return;
+  const ids = order(), i = ids.indexOf(b.closest('[data-pid]').dataset.pid), j = i + Number(b.dataset.move);
+  if (!ids[j]) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  act('order', { ids });
+});
 document.addEventListener('click', e => { const b = e.target.closest('[data-kick]'); if (b) act('kick', { target: b.dataset.kick }); });
 $('hand').addEventListener('click', e => {
   const b = e.target.closest('[data-card]'); if (!b || b.disabled) return;
