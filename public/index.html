@@ -79,6 +79,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .plist li.over{border-color:var(--acc)}
 .plist .grip{color:var(--dim)}
 .plist [data-move]{min-height:36px;padding:0 10px}
+.avatar{font-size:22px;line-height:1}
 .dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}
 .dot.on{background:var(--ok)}
 .tag{font-size:13px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:0 8px}
@@ -93,6 +94,8 @@ main{max-width:1100px;margin:0 auto;padding:16px}
     <div class="code" id="lcode"></div>
     <div class="row"><input id="invite" readonly aria-label="Invitation link"><button id="copy">Copy link</button></div>
     <p class="small dim" id="invitenote">Send the link or the code. Anyone with it can join until the game starts.</p>
+    <div><label for="myname" class="dim small">Your name</label>
+      <div class="row"><input id="myname" maxlength="16" autocomplete="nickname" style="flex:1"><button id="rename">Change name</button></div></div>
     <div class="row"><button id="leave">Leave room</button></div>
   </div>
   <div class="panel" style="display:grid;gap:12px">
@@ -120,12 +123,21 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .target b{display:grid;place-items:center;width:64px;height:84px;border-radius:8px;background:var(--card);color:var(--cardink);font-size:40px;font-weight:800}
 #status{font-size:20px;font-weight:600}
 #status.mine{color:var(--acc)}
-.gp{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr))}
-.pc{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#15181b;display:grid;gap:4px}
-.pc.turn{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
-.pc.out{opacity:.5}
-.pc .nm{display:flex;gap:8px;align-items:center;font-weight:600}
-.pc .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.table{position:relative;height:clamp(440px,80vw,560px)}
+.felt{position:absolute;inset:60px 13%;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#22603f,#123a26 70%);border:10px solid #4a2c1a;box-shadow:0 0 0 2px #2b190e,inset 0 0 30px rgba(0,0,0,.5)}
+.seat{position:absolute;transform:translate(-50%,-50%);width:min(31%,170px);border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#15181bee;display:grid;gap:2px;justify-items:center;text-align:center;font-size:13px}
+.seat.turn{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 0 18px rgba(229,72,77,.35)}
+.seat.out{opacity:.5}
+.seat .avatar{font-size:30px}
+.seat .nm{display:flex;gap:6px;align-items:center;font-weight:600;max-width:100%;font-size:14px}
+.seat .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat button{min-height:32px;padding:0 8px;font-size:13px}
+.pile{position:absolute;left:50%;top:50%}
+.cb{position:absolute;width:30px;height:42px;margin:-21px 0 0 -15px;border-radius:5px;border:2px solid var(--card);background:repeating-linear-gradient(45deg,#7a1f24 0 4px,#962a30 4px 8px);box-shadow:0 2px 4px rgba(0,0,0,.5)}
+.cb.last{border-color:#ffd36b}
+.cb.fresh{animation:slide .5s ease-out both}
+@keyframes slide{from{translate:var(--fx) var(--fy);opacity:0}}
+.pilenote{position:absolute;left:50%;top:50%;transform:translate(-50%,34px);font-size:13px;color:#cfe3d6;text-align:center;width:36%;text-shadow:0 1px 2px #000}
 .hearts{color:var(--acc);letter-spacing:2px}
 .hand{display:flex;flex-wrap:wrap;gap:10px}
 .card{width:64px;height:90px;padding:0;border-radius:8px;background:var(--card);color:var(--cardink);border:2px solid var(--card);font-size:32px;font-weight:800;display:grid;place-items:center;line-height:1}
@@ -154,7 +166,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
     </div>
     <div id="hostoff" class="banner small" hidden></div>
     <div id="overbox" class="panel" hidden></div>
-    <div class="gp" id="gplayers"></div>
+    <div class="table" id="gtable"></div>
     <div class="panel" style="display:grid;gap:12px">
       <div class="row"><h3 class="grow">Your hand</h3><span id="selinfo" class="small dim"></span></div>
       <div class="hand" id="hand"></div>
@@ -193,6 +205,30 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 #fx svg.spin{animation:spin .8s linear infinite}
 #fx svg.shake{animation:shake .45s ease-out}
 .flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 48%,#fff 0,#ffe39a 10%,#ff8a2b 24%,rgba(229,72,77,.55) 42%,transparent 68%);animation:flash 1s ease-out forwards}
+#fx .stage svg{width:90px;height:90px}
+#fx .duel{display:flex;align-items:flex-start;justify-content:center;gap:24px;--tilt:0deg}
+#fx .duel.self{gap:0;--tilt:-14deg}
+#fx .fig{display:grid;justify-items:center;gap:2px;font-size:14px;font-weight:600}
+#fx .fig .avatar{display:block;font-size:64px}
+#fx .gunw{position:relative;margin-top:18px;transform:rotate(var(--tilt));animation:aim .6s ease-out both}
+#fx .duel.self .gunw{margin-right:-10px}
+#fx .gunw svg.gun{width:96px;height:48px;animation:tremble .12s linear .6s infinite alternate}
+#fx .duel.fire .gunw{animation:recoil .4s ease-out both}
+#fx .duel.dry .gunw{animation:jerk .2s ease-out both}
+#fx .duel.fire svg.gun,#fx .duel.dry svg.gun{animation:none}
+#fx .muzzle{position:absolute;right:-12px;top:-2px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,#fff 0,#ffe39a 25%,#ff8a2b 50%,transparent 70%);opacity:0;pointer-events:none}
+#fx .duel.fire .muzzle{animation:muzz .35s ease-out both}
+#fx .duel.hit .victim .avatar{animation:hurt .6s ease-out both}
+#fx .duel.dead .victim .avatar{animation:topple .9s ease-in .1s both}
+#fx .duel.safe .victim .avatar{animation:phew .6s ease-out}
+@keyframes aim{0%{transform:rotate(calc(var(--tilt) + 40deg));opacity:0}100%{transform:rotate(var(--tilt));opacity:1}}
+@keyframes tremble{to{transform:translateY(1px) rotate(.8deg)}}
+@keyframes recoil{0%{transform:rotate(var(--tilt))}25%{transform:translateX(-10px) rotate(calc(var(--tilt) - 28deg))}100%{transform:rotate(var(--tilt))}}
+@keyframes jerk{50%{transform:translateX(-3px) rotate(calc(var(--tilt) - 4deg))}100%{transform:rotate(var(--tilt))}}
+@keyframes muzz{0%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(1.7)}}
+@keyframes hurt{0%,100%{transform:none}20%{transform:translateX(-10px) rotate(-8deg);filter:drop-shadow(0 0 12px #e5484d)}50%{transform:translateX(8px) rotate(6deg);filter:drop-shadow(0 0 12px #e5484d)}}
+@keyframes topple{20%{transform:translateX(6px) rotate(-10deg)}100%{transform:translateY(16px) rotate(90deg);opacity:.35;filter:grayscale(1)}}
+@keyframes phew{30%{transform:translateY(-14px) scale(1.08)}60%{transform:translateY(0)}80%{transform:translateY(-4px)}}
 @keyframes flash{0%{opacity:1;transform:scale(.5)}100%{opacity:0;transform:scale(1.5)}}
 @keyframes pop{0%{transform:scale(1.7);opacity:0}35%{opacity:1}100%{transform:scale(1)}}
 @keyframes deal{0%{transform:rotateY(90deg);opacity:0}100%{transform:none;opacity:1}}
@@ -304,6 +340,7 @@ function homeMsg(t, isErr) { const m = $('homemsg'); m.hidden = !t; m.textConten
 const isHost = () => !!(S.game && S.game.host === S.pid);
 const meP = () => S.game && S.game.players.find(p => p.id === S.pid);
 const pname = id => { const p = S.game && S.game.players.find(x => x.id === id); return p ? p.name : 'Someone'; };
+const avatar = p => `<span class="avatar" aria-hidden="true">${esc((p && p.a) || '🐾')}</span>`;
 const isOn = id => !!(S.game && (S.game.online || []).includes(id));
 
 function render() {
@@ -323,7 +360,7 @@ function renderLobby() {
   $('pcount').textContent = `${ps.length} / 4`;
   const host = isHost();
   const mv = (p, i, d, label) => `<button data-move="${d}" aria-label="Move ${esc(p.name)} ${label}" ${S.pending || !ps[i + d] ? 'disabled' : ''}>${d < 0 ? '↑' : '↓'}</button>`;
-  $('lplayers').innerHTML = ps.map((p, i) => `<li${host ? ` draggable="true" data-pid="${esc(p.id)}"` : ''}>${host ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="dim small">${i + 1}</span>${onlineDot(p.id)}<span class="grow">${esc(p.name)}</span>${p.id === g.host ? '<span class="tag">host</span>' : ''}${p.id === S.pid ? '<span class="tag">you</span>' : ''}${host && ps.length > 1 ? mv(p, i, -1, 'up') + mv(p, i, 1, 'down') : ''}${host && p.id !== S.pid ? `<button data-kick="${esc(p.id)}" style="min-height:36px">Remove</button>` : ''}</li>`).join('');
+  $('lplayers').innerHTML = ps.map((p, i) => `<li${host ? ` draggable="true" data-pid="${esc(p.id)}"` : ''}>${host ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="dim small">${i + 1}</span>${onlineDot(p.id)}${avatar(p)}<span class="grow">${esc(p.name)}</span>${p.id === g.host ? '<span class="tag">host</span>' : ''}${p.id === S.pid ? '<span class="tag">you</span>' : ''}${host && ps.length > 1 ? mv(p, i, -1, 'up') + mv(p, i, 1, 'down') : ''}${host && p.id !== S.pid ? `<button data-kick="${esc(p.id)}" style="min-height:36px">Remove</button>` : ''}</li>`).join('');
   $('hostctl').hidden = !host;
   if (g) {
     const C = g.chambers || 6, B = g.bullets || 1, L = g.lives || 2;
@@ -331,6 +368,9 @@ function renderLobby() {
     for (const o of $('bullets').options) o.disabled = Number(o.value) >= C;
     $('setinfo').textContent = `Settings: ${L} ${L === 1 ? 'life' : 'lives'} each · ${B} bullet${B === 1 ? '' : 's'} in ${C} chambers (${Math.round(100 * B / C)}% chance on the first pull).`;
   }
+  const mp = meP();
+  if (mp && document.activeElement !== $('myname')) $('myname').value = mp.name;
+  $('rename').disabled = S.pending;
   for (const id of ['lives', 'chambers', 'bullets']) $(id).disabled = S.pending;
   $('start').disabled = !g || ps.length < 2 || S.pending;
   let m = S.err;
@@ -363,14 +403,29 @@ function renderGame() {
   $('substatus').textContent = sub;
   const off = g.status === 'playing' && g.turn && !isOn(g.turn);
   $('hostoff').hidden = !off;
-  if (off) $('hostoff').textContent = `${pname(g.turn)} is disconnected. The game waits for them to come back${isHost() ? '; you can remove them from their player card.' : ', or the host can remove them.'}`;
+  if (off) $('hostoff').textContent = `${pname(g.turn)} is disconnected. The game waits for them to come back${isHost() ? '; you can remove them from their seat.' : ', or the host can remove them.'}`;
 
-  $('gplayers').innerHTML = g.players.map(p => `<div class="pc${p.id === g.turn ? ' turn' : ''}${p.alive ? '' : ' out'}">
-    <div class="nm">${onlineDot(p.id)}<span>${esc(p.name)}</span>${p.id === S.pid ? '<span class="tag">you</span>' : ''}${p.id === g.host ? '<span class="tag">host</span>' : ''}</div>
-    <div class="small">${p.alive ? `<span class="hearts" aria-label="${p.lives} lives">${hearts(p)}</span>` : '<b>Out</b>'}</div>
-    <div class="small dim">${p.alive ? `${p.cards} card${p.cards === 1 ? '' : 's'} · revolver ${p.pulls}/${g.chambers || 6} pulled` : ''}${p.id === g.turn ? ' · <b style="color:var(--acc)">turn</b>' : ''}</div>
-    ${isHost() && p.alive && p.id !== S.pid && !isOn(p.id) && g.status === 'playing' ? `<button data-kick="${esc(p.id)}" style="min-height:36px;margin-top:4px">Remove (forfeit)</button>` : ''}
+  // Round table: you sit at the bottom, the rest clockwise in turn order.
+  const np = g.players.length, mine = Math.max(0, g.players.findIndex(p => p.id === S.pid));
+  const angle = i => (90 + ((i - mine + np) % np) * 360 / np) * Math.PI / 180;
+  const seats = g.players.map((p, i) => `<div class="seat${p.id === g.turn ? ' turn' : ''}${p.alive ? '' : ' out'}" style="left:${(50 + 35 * Math.cos(angle(i))).toFixed(1)}%;top:calc(85px + (100% - 170px) * ${(0.5 + 0.5 * Math.sin(angle(i))).toFixed(3)})">
+    ${avatar(p)}
+    <div class="nm">${onlineDot(p.id)}<span>${esc(p.name)}</span></div>
+    ${p.id === S.pid || p.id === g.host ? `<div>${p.id === S.pid ? '<span class="tag">you</span>' : ''}${p.id === g.host ? '<span class="tag">host</span>' : ''}</div>` : ''}
+    <div>${p.alive ? `<span class="hearts" aria-label="${p.lives} lives">${hearts(p)}</span>` : '<b>Out</b>'}</div>
+    ${p.alive ? `<div class="dim">${p.cards} card${p.cards === 1 ? '' : 's'} · <span title="Revolver: chambers pulled">${p.pulls}/${g.chambers || 6}</span></div>` : ''}
+    ${isHost() && p.alive && p.id !== S.pid && !isOn(p.id) && g.status === 'playing' ? `<button data-kick="${esc(p.id)}" title="Remove (they forfeit)">Remove</button>` : ''}
   </div>`).join('');
+  // Face-down pile. The newest play is outlined, and slides in from its player's seat once.
+  const lastN = g.last ? g.last.n : 0, li = g.last ? g.players.findIndex(p => p.id === g.last.by) : -1;
+  const key = `${g.round}:${g.pile}`, fresh = lastN && key !== S.pileKey; S.pileKey = key;
+  const pile = Array.from({ length: g.pile }, (_, i) => {
+    const last = i >= g.pile - lastN, x = ((i * 29) % 24) - 12, y = ((i * 17) % 16) - 8, r = ((i * 47) % 50) - 25;
+    const from = last && fresh ? `;--fx:${(Math.cos(angle(li)) * 160).toFixed(0)}px;--fy:${(Math.sin(angle(li)) * 140).toFixed(0)}px` : '';
+    return `<i class="cb${last ? ' last' : ''}${from ? ' fresh' : ''}" style="translate:${x}px ${y}px;rotate:${r}deg${from}"></i>`;
+  }).join('');
+  const note = g.last ? `${esc(pname(g.last.by))}: ${g.last.n} face down as ${esc(g.target)}` : g.status === 'playing' ? 'No cards played yet' : '';
+  $('gtable').innerHTML = `<div class="felt"></div><div class="pile" aria-label="${g.pile} cards face down on the table">${pile}</div><div class="pilenote">${note}</div>${seats}`;
 
   if (hand) { for (const id of [...S.sel]) if (!hand.some(c => c.id === id)) S.sel.delete(id); }
   else S.sel.clear();
@@ -453,18 +508,28 @@ function noise(dur, type, f0, f1, gain) {
 const bangSound = () => sfx(() => noise(0.8, 'lowpass', 5000, 250, 0.9));  // gunshot
 const clickSound = () => sfx(() => noise(0.05, 'highpass', 2000, 2000, 0.7)); // dry hammer on an empty chamber
 const beepSound = i => sfx(() => tone([600, 700, 800][i], 0.18, 0.35));     // countdown 3-2-1, rising pitch
+const GUN = '<svg class="gun" viewBox="0 0 64 32" aria-hidden="true"><rect x="28" y="6" width="34" height="6" rx="1.5" fill="#c9ccd1"/><rect x="14" y="3" width="18" height="12" rx="3" fill="#9aa0a6"/><rect x="9" y="1" width="7" height="5" rx="1" fill="#9aa0a6"/><path d="M14 13h12l-5 17H9z" fill="#7a4a2a"/><path d="M25 15q1 7 7 6" fill="none" stroke="#9aa0a6" stroke-width="2"/></svg>';
 function playFx(rv) {
   closeFx();
   const you = rv.loser === S.pid, L = you ? 'You' : pname(rv.loser);
   const head = `<div class="who">${esc(pname(rv.caller))} calls liar on ${esc(pname(rv.by))}!</div>
     <div class="cards">${(rv.cards || []).map(r => `<b class="${r === rv.target || r === 'J' ? '' : 'bad'}">${r === 'J' ? '★' : esc(r)}</b>`).join('')}</div>
     <div class="verdict ${rv.truthful ? '' : 'lie'}">${rv.truthful ? `All true: ${esc(rv.target)} or Joker.` : 'It was a lie!'}</div>`;
-  const stage = inner => { $('fxin').innerHTML = head + `<div class="stage">${inner}</div><div class="hint">Tap anywhere to skip</div>`; };
+  // Scene: a caught liar gets shot by the caller; a failed call and the caller turns the gun on themselves.
+  const self = rv.truthful, meC = rv.caller === S.pid, C = meC ? 'You' : pname(rv.caller);
+  const pl = id => (S.game && S.game.players.find(x => x.id === id)) || {};
+  const fig = (id, cls) => `<div class="fig ${cls}">${avatar(pl(id))}<span>${esc(id === S.pid ? 'You' : pname(id))}</span></div>`;
+  const gun = `<div class="gunw">${GUN}<i class="muzzle"></i></div>`;
+  const scene = `<div class="duel${self ? ' self' : ''}" id="duel">${self ? gun + fig(rv.caller, 'victim') : fig(rv.caller, 'shooter') + gun + fig(rv.by, 'victim')}</div>`;
+  $('fxin').innerHTML = head + scene + `<div class="stage" id="fxstage"></div><div class="hint">Tap anywhere to skip</div>`;
+  const stage = inner => { $('fxstage').innerHTML = inner; };
   $('fx').hidden = false;
-  stage(`<div class="sub">${esc(L)} ${you ? 'pull' : 'pulls'} the trigger…</div>${cylinder('spin', rv.chambers)}`);
+  const aim = self ? `${C} ${meC ? 'turn' : 'turns'} the gun on ${meC ? 'yourself' : 'themselves'}…` : `${C} ${meC ? 'take' : 'takes'} aim at ${rv.by === S.pid ? 'you' : pname(rv.by)}…`;
+  stage(`<div class="sub">${esc(aim)}</div>${cylinder('spin', rv.chambers)}`);
   const at = (ms, fn) => fxT.push(setTimeout(fn, ms));
   ['3', '2', '1'].forEach((n, i) => at(1800 + i * 850, () => (beepSound(i), stage(`${cylinder('spin', rv.chambers)}<div class="num">${n}</div>`))));
   at(1800 + 3 * 850, () => {
+    $('duel').classList.add(rv.hit ? 'fire' : 'dry', rv.hit ? (rv.out ? 'dead' : 'hit') : 'safe');
     if (rv.hit) {
       bangSound();
       const f = document.createElement('div'); f.className = 'flash'; document.body.appendChild(f);
@@ -508,6 +573,16 @@ $('copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(v); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy link', 1500); }
   catch { $('invite').select(); $('copy').textContent = 'Press Ctrl/⌘+C'; }
 });
+function rename() {
+  const name = cleanName($('myname').value), mp = meP();
+  if (!name) return setErr('Enter a name.');
+  if (mp && name === mp.name) return;
+  ls.set('lt-name', name); $('name').value = name;
+  act('join', { code: S.code, name }); // the server renames you when you re-join your own lobby
+  $('myname').blur();
+}
+$('rename').addEventListener('click', rename);
+$('myname').addEventListener('keydown', e => { if (e.key === 'Enter') rename(); });
 $('leave').addEventListener('click', () => { if (!tx({ t: 'leave' })) { setURL(''); show('home'); } });
 function sendSettings() {
   const lives = Number($('lives').value), chambers = Number($('chambers').value);

@@ -12,6 +12,7 @@ const SESSION_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
 const SWEEP_MS = 10 * 60 * 1000;
 const MAX_PLAYERS = 4;
 const CODE_ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ANIMALS = ['🦊', '🐻', '🐼', '🐸', '🐯', '🦁', '🐨', '🐷', '🐵', '🐰', '🐮', '🐔'];
 
 export default {
   async fetch(req, env) {
@@ -201,7 +202,8 @@ export class Hub extends DurableObject {
         if (g.players.length >= MAX_PLAYERS) return err(`That room is full (${MAX_PLAYERS} players).`);
         const old = sess.code && this.rooms.get(sess.code);
         if (old && old !== room) this.removeFromRoom(old, sess.pid, 'left the match');
-        g.players.splice(rand(g.players.length + 1), 0, { id: sess.pid, name, lives: g.lives, alive: true, pulls: 0, cards: 0 }); // random seat
+        const free = ANIMALS.filter(a => !g.players.some(p => p.a === a));
+        g.players.splice(rand(g.players.length + 1), 0, { id: sess.pid, name, a: free[rand(free.length)], lives: g.lives, alive: true, pulls: 0, cards: 0 }); // random seat, unused animal
       } else if (g.status === 'lobby') {
         g.players.find(p => p.id === sess.pid).name = name;
       }
