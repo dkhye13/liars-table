@@ -424,12 +424,24 @@ function cylinder(state, n) {
 }
 // Sounds, synthesized as decaying noise through a filter. Browsers only allow
 // audio after a user gesture, so the context is unlocked on the first tap/keypress.
+// Touch only counts as a gesture on release, so listen for click/touchend, not just pointerdown.
 let actx = null;
-const unlockAudio = () => { try { actx = actx || new AudioContext(); actx.resume(); } catch {} };
-document.addEventListener('pointerdown', unlockAudio);
-document.addEventListener('keydown', unlockAudio);
+const audio = () => { try { actx = actx || new AudioContext(); return actx.resume().then(() => actx); } catch { return Promise.reject(); } };
+for (const ev of ['pointerdown', 'click', 'touchend', 'keydown']) document.addEventListener(ev, () => audio().catch(() => {}), { capture: true, passive: true });
+function sfx(draw) {
+  const asked = performance.now();
+  audio().then(() => {
+    if (performance.now() - asked > 300) return; // audio wasn't allowed in time; don't play a late sound on the next tap
+    draw();
+  }, () => {});
+}
+function tone(freq, dur, gain) {
+  const t = actx.currentTime, o = actx.createOscillator(), vol = actx.createGain();
+  o.type = 'triangle'; o.frequency.value = freq;
+  vol.gain.setValueAtTime(gain, t); vol.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(vol).connect(actx.destination); o.start(t); o.stop(t + dur);
+}
 function noise(dur, type, f0, f1, gain) {
-  if (!actx || actx.state !== 'running') return;
   const t = actx.currentTime, len = actx.sampleRate * dur | 0, buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 4;
   const src = actx.createBufferSource(), f = actx.createBiquadFilter(), vol = actx.createGain();
@@ -438,8 +450,9 @@ function noise(dur, type, f0, f1, gain) {
   vol.gain.value = gain;
   src.connect(f).connect(vol).connect(actx.destination); src.start(t);
 }
-const bangSound = () => noise(0.8, 'lowpass', 5000, 250, 0.9);  // gunshot
-const clickSound = () => noise(0.05, 'highpass', 2000, 2000, 0.7); // dry hammer on an empty chamber
+const bangSound = () => sfx(() => noise(0.8, 'lowpass', 5000, 250, 0.9));  // gunshot
+const clickSound = () => sfx(() => noise(0.05, 'highpass', 2000, 2000, 0.7)); // dry hammer on an empty chamber
+const beepSound = i => sfx(() => tone([600, 700, 800][i], 0.18, 0.35));     // countdown 3-2-1, rising pitch
 function playFx(rv) {
   closeFx();
   const you = rv.loser === S.pid, L = you ? 'You' : pname(rv.loser);
@@ -450,7 +463,7 @@ function playFx(rv) {
   $('fx').hidden = false;
   stage(`<div class="sub">${esc(L)} ${you ? 'pull' : 'pulls'} the trigger…</div>${cylinder('spin', rv.chambers)}`);
   const at = (ms, fn) => fxT.push(setTimeout(fn, ms));
-  ['3', '2', '1'].forEach((n, i) => at(1800 + i * 850, () => stage(`${cylinder('spin', rv.chambers)}<div class="num">${n}</div>`)));
+  ['3', '2', '1'].forEach((n, i) => at(1800 + i * 850, () => (beepSound(i), stage(`${cylinder('spin', rv.chambers)}<div class="num">${n}</div>`))));
   at(1800 + 3 * 850, () => {
     if (rv.hit) {
       bangSound();
