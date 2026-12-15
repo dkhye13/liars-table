@@ -32,7 +32,11 @@ header{border-bottom:1px solid var(--line);background:#0b0c0e}
 .top{display:flex;align-items:center;gap:12px;max-width:1100px;margin:0 auto;padding:10px 16px;min-height:56px}
 .top b{font-size:20px;letter-spacing:.01em}
 .top span{color:var(--dim);font-size:14px}
-main{max-width:1100px;margin:0 auto;padding:16px}
+main{max-width:1100px;margin:0 auto;padding:16px 16px 88px}
+#mic{position:fixed;right:16px;bottom:16px;z-index:40;min-height:52px;padding:0 18px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+#mic.rec{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.talking{animation:talk .7s ease-in-out infinite alternate}
+@keyframes talk{to{opacity:.3}}
 </style>
 <header><div class="top"><b>Liar's Table</b><span>bluff, call, survive</span></div></header>
 <main>
@@ -80,6 +84,9 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .plist .grip{color:var(--dim)}
 .plist [data-move]{min-height:36px;padding:0 10px}
 .avatar{font-size:22px;line-height:1}
+.animals{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.animals button{min-height:44px;width:44px;padding:0;font-size:24px}
+.animals button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);background:#30353c}
 .dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}
 .dot.on{background:var(--ok)}
 .tag{font-size:13px;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:0 8px}
@@ -96,6 +103,8 @@ main{max-width:1100px;margin:0 auto;padding:16px}
     <p class="small dim" id="invitenote">Send the link or the code. Anyone with it can join until the game starts.</p>
     <div><label for="myname" class="dim small">Your name</label>
       <div class="row"><input id="myname" maxlength="16" autocomplete="nickname" style="flex:1"><button id="rename">Change name</button></div></div>
+    <div><span class="dim small" id="animlbl">Your animal</span>
+      <div class="animals" id="animals" role="group" aria-labelledby="animlbl"></div></div>
     <div class="row"><button id="leave">Leave room</button></div>
   </div>
   <div class="panel" style="display:grid;gap:12px">
@@ -123,8 +132,17 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .target b{display:grid;place-items:center;width:64px;height:84px;border-radius:8px;background:var(--card);color:var(--cardink);font-size:40px;font-weight:800}
 #status{font-size:20px;font-weight:600}
 #status.mine{color:var(--acc)}
-.table{position:relative;height:clamp(440px,80vw,560px)}
-.felt{position:absolute;inset:60px 13%;border-radius:50%;background:radial-gradient(ellipse at 50% 40%,#22603f,#123a26 70%);border:10px solid #4a2c1a;box-shadow:0 0 0 2px #2b190e,inset 0 0 30px rgba(0,0,0,.5)}
+.table{position:relative;height:clamp(440px,80vw,560px);background:radial-gradient(ellipse at 50% 45%,rgba(255,170,80,.13),transparent 65%)}
+.felt{position:absolute;inset:60px 13%;border-radius:50%;border:12px solid #2e1a0c;
+  box-shadow:0 0 0 2px #1a0e06,inset 0 0 40px rgba(0,0,0,.55),0 18px 40px rgba(0,0,0,.6);
+  background:
+    radial-gradient(ellipse at 50% 32%,rgba(255,206,140,.32),transparent 58%),
+    radial-gradient(circle at 70% 64%,transparent 0 21px,rgba(25,10,2,.28) 22px 24px,transparent 25px),
+    radial-gradient(circle at 27% 38%,transparent 0 17px,rgba(25,10,2,.22) 18px 19px,transparent 20px),
+    repeating-linear-gradient(97deg,rgba(0,0,0,.09) 0 2px,transparent 2px 11px),
+    repeating-linear-gradient(93deg,rgba(255,230,190,.04) 0 1px,transparent 1px 27px),
+    linear-gradient(160deg,#7d4b25,#5b3318 55%,#3f220f)}
+.drink{position:absolute;transform:translate(-50%,-50%);font-size:26px;line-height:1;filter:drop-shadow(0 3px 2px rgba(0,0,0,.55));pointer-events:none}
 .seat{position:absolute;transform:translate(-50%,-50%);width:min(31%,170px);border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:#15181bee;display:grid;gap:2px;justify-items:center;text-align:center;font-size:13px}
 .seat.turn{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 0 18px rgba(229,72,77,.35)}
 .seat.out{opacity:.5}
@@ -137,7 +155,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .cb.last{border-color:#ffd36b}
 .cb.fresh{animation:slide .5s ease-out both}
 @keyframes slide{from{translate:var(--fx) var(--fy);opacity:0}}
-.pilenote{position:absolute;left:50%;top:50%;transform:translate(-50%,34px);font-size:13px;color:#cfe3d6;text-align:center;width:36%;text-shadow:0 1px 2px #000}
+.pilenote{position:absolute;left:50%;top:50%;transform:translate(-50%,34px);font-size:13px;color:#f6e6cf;text-align:center;width:36%;text-shadow:0 1px 2px #000}
 .hearts{color:var(--acc);letter-spacing:2px}
 .hand{display:flex;flex-wrap:wrap;gap:10px}
 .card{width:64px;height:90px;padding:0;border-radius:8px;background:var(--card);color:var(--cardink);border:2px solid var(--card);font-size:32px;font-weight:800;display:grid;place-items:center;line-height:1}
@@ -183,6 +201,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
   </div>
 </section>
 </main>
+<button id="mic" hidden aria-pressed="false">🎙️ Tap to speak</button>
 
 <style>
 #fx{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(6,7,9,.92);padding:16px;cursor:pointer}
@@ -249,7 +268,7 @@ const ls = {
 };
 
 const S = { view: 'load', pid: null, code: null, game: null, hand: [], pending: false, err: '', sel: new Set(), hide: new Set(),
-  conn: 'connecting', fxInit: false, seenReveal: null, welcomed: false };
+  conn: 'connecting', fxInit: false, seenReveal: null, welcomed: false, talk: new Set() };
 let ws = null, retry = 0, endArm = 0, errTimer = 0;
 
 /* ---------- connection ---------- */
@@ -303,6 +322,7 @@ function handle(m) {
     return;
   }
   if (m.t === 'pong') return;
+  if (m.t === 'voice') return playVoice(m);
   if (m.t === 'state') return onState(m);
   if (m.t === 'error') {
     S.pending = false; S.hide = new Set();
@@ -334,13 +354,15 @@ function onState(m) {
 function show(v) {
   S.view = v;
   for (const id of ['load', 'home', 'lobby', 'game']) $('v-' + id).hidden = id !== v;
-  renderConn(); render();
+  renderConn(); render(); renderMic();
 }
 function homeMsg(t, isErr) { const m = $('homemsg'); m.hidden = !t; m.textContent = t || ''; m.className = 'small ' + (isErr ? 'err' : 'dim'); }
 const isHost = () => !!(S.game && S.game.host === S.pid);
 const meP = () => S.game && S.game.players.find(p => p.id === S.pid);
 const pname = id => { const p = S.game && S.game.players.find(x => x.id === id); return p ? p.name : 'Someone'; };
+const ANIMALS = ['🦊', '🐻', '🐼', '🐸', '🐯', '🦁', '🐨', '🐷', '🐵', '🐰', '🐮', '🐔']; // same list as src/worker.js
 const avatar = p => `<span class="avatar" aria-hidden="true">${esc((p && p.a) || '🐾')}</span>`;
+const talking = id => S.talk.has(id) ? ' <span class="talking" title="Speaking">🔊</span>' : '';
 const isOn = id => !!(S.game && (S.game.online || []).includes(id));
 
 function render() {
@@ -360,7 +382,7 @@ function renderLobby() {
   $('pcount').textContent = `${ps.length} / 4`;
   const host = isHost();
   const mv = (p, i, d, label) => `<button data-move="${d}" aria-label="Move ${esc(p.name)} ${label}" ${S.pending || !ps[i + d] ? 'disabled' : ''}>${d < 0 ? '↑' : '↓'}</button>`;
-  $('lplayers').innerHTML = ps.map((p, i) => `<li${host ? ` draggable="true" data-pid="${esc(p.id)}"` : ''}>${host ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="dim small">${i + 1}</span>${onlineDot(p.id)}${avatar(p)}<span class="grow">${esc(p.name)}</span>${p.id === g.host ? '<span class="tag">host</span>' : ''}${p.id === S.pid ? '<span class="tag">you</span>' : ''}${host && ps.length > 1 ? mv(p, i, -1, 'up') + mv(p, i, 1, 'down') : ''}${host && p.id !== S.pid ? `<button data-kick="${esc(p.id)}" style="min-height:36px">Remove</button>` : ''}</li>`).join('');
+  $('lplayers').innerHTML = ps.map((p, i) => `<li${host ? ` draggable="true" data-pid="${esc(p.id)}"` : ''}>${host ? '<span class="grip" aria-hidden="true">⠿</span>' : ''}<span class="dim small">${i + 1}</span>${onlineDot(p.id)}${avatar(p)}<span class="grow">${esc(p.name)}${talking(p.id)}</span>${p.id === g.host ? '<span class="tag">host</span>' : ''}${p.id === S.pid ? '<span class="tag">you</span>' : ''}${host && ps.length > 1 ? mv(p, i, -1, 'up') + mv(p, i, 1, 'down') : ''}${host && p.id !== S.pid ? `<button data-kick="${esc(p.id)}" style="min-height:36px">Remove</button>` : ''}</li>`).join('');
   $('hostctl').hidden = !host;
   if (g) {
     const C = g.chambers || 6, B = g.bullets || 1, L = g.lives || 2;
@@ -371,6 +393,10 @@ function renderLobby() {
   const mp = meP();
   if (mp && document.activeElement !== $('myname')) $('myname').value = mp.name;
   $('rename').disabled = S.pending;
+  $('animals').innerHTML = ANIMALS.map(a => {
+    const mine = mp && mp.a === a, taken = !mine && ps.some(p => p.a === a);
+    return `<button data-animal="${a}" aria-pressed="${mine}" aria-label="${a}${taken ? ' (taken)' : ''}" ${taken || S.pending ? 'disabled' : ''}>${a}</button>`;
+  }).join('');
   for (const id of ['lives', 'chambers', 'bullets']) $(id).disabled = S.pending;
   $('start').disabled = !g || ps.length < 2 || S.pending;
   let m = S.err;
@@ -410,12 +436,15 @@ function renderGame() {
   const angle = i => (90 + ((i - mine + np) % np) * 360 / np) * Math.PI / 180;
   const seats = g.players.map((p, i) => `<div class="seat${p.id === g.turn ? ' turn' : ''}${p.alive ? '' : ' out'}" style="left:${(50 + 35 * Math.cos(angle(i))).toFixed(1)}%;top:calc(85px + (100% - 170px) * ${(0.5 + 0.5 * Math.sin(angle(i))).toFixed(3)})">
     ${avatar(p)}
-    <div class="nm">${onlineDot(p.id)}<span>${esc(p.name)}</span></div>
+    <div class="nm">${onlineDot(p.id)}<span>${esc(p.name)}</span>${talking(p.id)}</div>
     ${p.id === S.pid || p.id === g.host ? `<div>${p.id === S.pid ? '<span class="tag">you</span>' : ''}${p.id === g.host ? '<span class="tag">host</span>' : ''}</div>` : ''}
     <div>${p.alive ? `<span class="hearts" aria-label="${p.lives} lives">${hearts(p)}</span>` : '<b>Out</b>'}</div>
     ${p.alive ? `<div class="dim">${p.cards} card${p.cards === 1 ? '' : 's'} · <span title="Revolver: chambers pulled">${p.pulls}/${g.chambers || 6}</span></div>` : ''}
     ${isHost() && p.alive && p.id !== S.pid && !isOn(p.id) && g.status === 'playing' ? `<button data-kick="${esc(p.id)}" title="Remove (they forfeit)">Remove</button>` : ''}
   </div>`).join('');
+  const DRINKS = ['🍺', '🥃', '🍷', '🍹'];
+  const drinks = g.players.map((p, i) => { const a = angle(i) - 0.45;
+    return `<i class="drink" aria-hidden="true" style="left:${(50 + 22 * Math.cos(a)).toFixed(1)}%;top:calc(85px + (100% - 170px) * ${(0.5 + 0.3 * Math.sin(a)).toFixed(3)})">${DRINKS[i % 4]}</i>`; }).join('');
   // Face-down pile. The newest play is outlined, and slides in from its player's seat once.
   const lastN = g.last ? g.last.n : 0, li = g.last ? g.players.findIndex(p => p.id === g.last.by) : -1;
   const key = `${g.round}:${g.pile}`, fresh = lastN && key !== S.pileKey; S.pileKey = key;
@@ -425,7 +454,7 @@ function renderGame() {
     return `<i class="cb${last ? ' last' : ''}${from ? ' fresh' : ''}" style="translate:${x}px ${y}px;rotate:${r}deg${from}"></i>`;
   }).join('');
   const note = g.last ? `${esc(pname(g.last.by))}: ${g.last.n} face down as ${esc(g.target)}` : g.status === 'playing' ? 'No cards played yet' : '';
-  $('gtable').innerHTML = `<div class="felt"></div><div class="pile" aria-label="${g.pile} cards face down on the table">${pile}</div><div class="pilenote">${note}</div>${seats}`;
+  $('gtable').innerHTML = `<div class="felt"></div>${drinks}<div class="pile" aria-label="${g.pile} cards face down on the table">${pile}</div><div class="pilenote">${note}</div>${seats}`;
 
   if (hand) { for (const id of [...S.sel]) if (!hand.some(c => c.id === id)) S.sel.delete(id); }
   else S.sel.clear();
@@ -544,6 +573,50 @@ function playFx(rv) {
   });
 }
 
+/* ---------- walkie-talkie: tap to record, tap again to send (max 10 s) ---------- */
+const MIC_MAX = 10000;
+let rec = null, recT = 0;
+function renderMic() {
+  const b = $('mic');
+  b.hidden = S.view !== 'lobby' && S.view !== 'game';
+  b.classList.toggle('rec', !!rec);
+  b.setAttribute('aria-pressed', String(!!rec));
+  b.textContent = rec ? `● ${Math.max(0, Math.ceil((MIC_MAX - (Date.now() - rec.at)) / 1000))}s · tap to send` : '🎙️ Tap to speak';
+}
+async function micTap() {
+  if (rec) return rec.stop();
+  if (!navigator.mediaDevices || !window.MediaRecorder) return setErr('This browser cannot record voice clips.');
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { return setErr('Microphone access is blocked. Allow it in your browser to send voice clips.'); }
+  const want = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
+  const r = new MediaRecorder(stream, want ? { mimeType: want, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 });
+  const chunks = [];
+  r.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  r.onstop = () => {
+    stream.getTracks().forEach(t => t.stop()); clearInterval(recT); rec = null; renderMic();
+    const mime = r.mimeType || want || 'audio/webm', blob = new Blob(chunks, { type: mime });
+    if (!blob.size || !S.code) return;
+    const fr = new FileReader();
+    fr.onload = () => { if (!tx({ t: 'voice', mime, data: String(fr.result).split(',')[1] })) setErr('Not connected right now. Reconnecting…'); };
+    fr.readAsDataURL(blob);
+  };
+  rec = r; r.at = Date.now(); r.start();
+  recT = setInterval(() => { if (Date.now() - r.at >= MIC_MAX && r.state === 'recording') r.stop(); renderMic(); }, 250);
+  renderMic();
+}
+function playVoice(m) {
+  const done = () => { S.talk.delete(m.from); render(); };
+  S.talk.add(m.from); render();
+  const bytes = Uint8Array.from(atob(m.data), c => c.charCodeAt(0));
+  // Web Audio first (already unlocked by the player's taps, works on iOS); <audio> as a fallback.
+  Promise.race([audio(), new Promise((_, no) => setTimeout(no, 1000))])
+    .then(() => actx.decodeAudioData(bytes.buffer))
+    .then(buf => { const src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination); src.onended = done; src.start(); })
+    .catch(() => { const a = new Audio(`data:${m.mime};base64,${m.data}`); a.onended = a.onerror = done; a.play().catch(done); });
+}
+$('mic').addEventListener('click', micTap);
+
 /* ---------- events ---------- */
 $('fx').addEventListener('click', closeFx);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('fx').hidden) closeFx(); });
@@ -582,6 +655,7 @@ function rename() {
   $('myname').blur();
 }
 $('rename').addEventListener('click', rename);
+$('animals').addEventListener('click', e => { const b = e.target.closest('[data-animal]'); if (b && !b.disabled && b.getAttribute('aria-pressed') !== 'true') act('avatar', { a: b.dataset.animal }); });
 $('myname').addEventListener('keydown', e => { if (e.key === 'Enter') rename(); });
 $('leave').addEventListener('click', () => { if (!tx({ t: 'leave' })) { setURL(''); show('home'); } });
 function sendSettings() {

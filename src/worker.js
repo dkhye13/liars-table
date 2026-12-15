@@ -44,6 +44,7 @@ export class Hub extends DurableObject {
     this.byPid = new Map();
     this.dirtyRooms = new Set(); this.goneRooms = new Set(); this.dirtySess = new Set();
     this.hits = new WeakMap();
+    this.voiceAt = new Map(); // pid -> time of last voice clip (rate limit; not saved)
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
     ctx.blockConcurrencyWhile(async () => {
       for (const [k, v] of await ctx.storage.list()) {
@@ -226,6 +227,24 @@ export class Hub extends DurableObject {
         if (g.status !== 'lobby') return err('Settings can only change in the lobby.');
         const e = Engine.settings(g, m); if (e) return err(e);
         break;
+      }
+      case 'avatar': {
+        if (g.status !== 'lobby') return err('You can change your animal in the lobby.');
+        if (!ANIMALS.includes(m.a)) return err('Pick one of the animals shown.');
+        if (g.players.some(p => p.a === m.a && p.id !== sess.pid)) return err('Someone else already has that animal.');
+        g.players.find(p => p.id === sess.pid).a = m.a;
+        break;
+      }
+      case 'voice': {
+        // Walkie-talkie clip: relayed to everyone else in the room, never stored.
+        const mime = String(m.mime || ''), data = m.data;
+        if (!/^audio\/(webm|mp4|ogg|aac|mpeg)(;\s*codecs="?[\w.]+"?)?$/.test(mime)) return err('Unsupported audio format.');
+        if (typeof data !== 'string' || !data || data.length > 300000 || !/^[A-Za-z0-9+/]+=*$/.test(data)) return err('That voice clip is too long.');
+        const now = Date.now();
+        if (now - (this.voiceAt.get(sess.pid) || 0) < 1500) return err('Wait a moment before sending another clip.');
+        this.voiceAt.set(sess.pid, now);
+        for (const s2 of this.socketsIn(room.code)) if (this.att(s2).pid !== sess.pid) this.send(s2, { t: 'voice', from: sess.pid, mime, data });
+        return;
       }
       case 'order': {
         if (!hostOnly()) return;
