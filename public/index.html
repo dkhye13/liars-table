@@ -161,6 +161,10 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 148px}
 @keyframes slide{from{translate:var(--fx) var(--fy);opacity:0}}
 .pilenote{position:absolute;left:50%;top:50%;transform:translate(-50%,34px);font-size:13px;color:#f6e6cf;text-align:center;width:36%;text-shadow:0 1px 2px #000}
 .hearts{color:var(--acc);letter-spacing:2px}
+#tstick{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:grid;gap:8px;justify-items:center;pointer-events:none}
+#tstick div{display:grid;justify-items:center;background:#fff;color:#111;border-radius:16px;padding:8px 16px;box-shadow:0 8px 24px rgba(0,0,0,.6);font-weight:700;font-size:18px;white-space:nowrap;animation:pop .3s cubic-bezier(.3,1.6,.6,1)}
+#tstick big{font-size:52px;line-height:1.1}
+#tstick small{font-size:13px;font-weight:600;color:#555}
 .hand{display:flex;flex-wrap:wrap;gap:10px}
 .card{width:64px;height:90px;padding:0;border-radius:8px;background:var(--card);color:var(--cardink);border:2px solid var(--card);font-size:32px;font-weight:800;display:grid;place-items:center;line-height:1}
 .card small{display:block;font-size:11px;font-weight:600}
@@ -188,7 +192,7 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 148px}
     </div>
     <div id="hostoff" class="banner small" hidden></div>
     <div id="overbox" class="panel" hidden></div>
-    <div class="table" id="gtable"></div>
+    <div style="position:relative"><div class="table" id="gtable"></div><div id="tstick" aria-live="polite"></div></div>
     <div class="panel" style="display:grid;gap:12px">
       <div class="row"><h3 class="grow">Your hand</h3><span id="selinfo" class="small dim"></span></div>
       <div class="hand" id="hand"></div>
@@ -371,7 +375,7 @@ const meP = () => S.game && S.game.players.find(p => p.id === S.pid);
 const pname = id => { const p = S.game && S.game.players.find(x => x.id === id); return p ? p.name : 'Someone'; };
 const ANIMALS = ['🦊', '🐻', '🐼', '🐸', '🐯', '🦁', '🐨', '🐷', '🐵', '🐰', '🐮', '🐔']; // same list as src/worker.js
 const avatar = p => `<span class="avatar" aria-hidden="true">${esc((p && p.a) || '🐾')}</span>`;
-const talking = id => (S.talk.has(id) ? ' <span class="talking" title="Speaking">🔊</span>' : '') + (id in S.stick ? ` <span class="stk">${STICKERS[S.stick[id]].e} ${STICKERS[S.stick[id]].t}</span>` : '');
+const talking = id => (S.talk.has(id) ? ' <span class="talking" title="Speaking">🔊</span>' : '') + (S.view === 'lobby' && id in S.stick ? ` <span class="stk">${STICKERS[S.stick[id]].e} ${STICKERS[S.stick[id]].t}</span>` : '');
 // Stickers: [emoji, label, what the browser's voice says, pitch, rate]. The server only checks the index (0–5).
 const STICKERS = [['👻', 'Boo', 'Boooooo!', 0.6, 0.7], ['🤥', 'Liar!', 'Liar!', 1.2, 1.1], ['👏', 'Good call', 'Good call!', 1, 1],
   ['😇', 'I never lie', 'I never lie.', 1.4, 0.9], ['😏', 'Heheheh', 'Heh heh heh heh.', 1.6, 1.2], ['😡', 'Angry', 'Grrrrr!', 0.3, 0.8]]
@@ -381,6 +385,10 @@ function showSticker(m) {
   const k = STICKERS[m.i]; if (!k) return;
   S.stick[m.from] = m.i; render();
   clearTimeout(stickT[m.from]); stickT[m.from] = setTimeout(() => { delete S.stick[m.from]; render(); }, 3000);
+  // In a game it pops up in the middle of the table (its own layer, so table redraws don't replay the animation).
+  const p = (S.game && S.game.players.find(x => x.id === m.from)) || {}, el = document.createElement('div');
+  el.innerHTML = `<big>${k.e}</big>${k.t}<small>${avatar(p)} ${esc(m.from === S.pid ? 'You' : pname(m.from))}</small>`;
+  $('tstick').append(el); setTimeout(() => el.remove(), 3000);
   if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(k.say); u.pitch = k.pitch; u.rate = k.rate; speechSynthesis.speak(u); }
 }
 const isOn = id => !!(S.game && (S.game.online || []).includes(id));
