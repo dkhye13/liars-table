@@ -187,7 +187,7 @@ export class Hub extends DurableObject {
       const ok = !!(room && this.inRoom(room, sess.pid));
       if (!ok) sess.code = null;
       this.setAtt(ws, { token: sess.token, pid: sess.pid, code: ok ? room.code : null });
-      this.send(ws, { t: 'welcome', token: sess.token, pid: sess.pid, inRoom: ok });
+      this.send(ws, { t: 'welcome', token: sess.token, pid: sess.pid, inRoom: ok, ver: this.env.VERSION && this.env.VERSION.id });
       if (ok) this.broadcast(room);
       return;
     }

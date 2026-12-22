@@ -309,6 +309,9 @@ function renderConn() {
 
 function handle(m) {
   if (m.t === 'welcome') {
+    // A deploy drops every socket; if we reconnect to a newer version, reload to get the new page.
+    if (m.ver && S.ver && m.ver !== S.ver) return location.reload();
+    S.ver = m.ver;
     const wasIn = !!S.code;
     S.welcomed = true; S.pid = m.pid; ls.set('lt-token', m.token);
     if (!m.inRoom) {

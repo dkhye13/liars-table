@@ -31,7 +31,7 @@ When the build finishes, Cloudflare shows your game's address, like `https://lia
 
 ### 3. Updating
 
-Change a file on GitHub (or upload a new version) and commit. Cloudflare rebuilds and redeploys automatically. Games in progress carry on, and players' pages reconnect on their own.
+Change a file on GitHub (or upload a new version) and commit. Cloudflare rebuilds and redeploys automatically. Games in progress carry on, and players' pages reload themselves onto the new version.
 
 ## Optional: your own domain
 

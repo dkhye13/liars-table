@@ -3,6 +3,9 @@
   "name": "liars-table",
   "main": "src/worker.js",
   "compatibility_date": "2025-09-01",
+  "version_metadata": {
+    "binding": "VERSION"
+  },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
