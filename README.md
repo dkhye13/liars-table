@@ -62,7 +62,7 @@ npm test        # plays thousands of random games and checks the rules hold
 - Or call liar on the previous player. If any revealed card is wrong, the player who played them pulls the trigger. If they all match, the caller does. If the play was honest and the Devil is among them, every living player except the one who played it pulls the trigger. A Devil mixed into a lie is just a lie.
 - A hit costs a life and reloads the gun. Lose every life and you're out. The last player standing wins.
 - The host sets lives (1–5), chambers (2–8) and bullets (1–3) in the lobby, and can end a match at any time.
-- In the lobby, everyone can change their name and pick an animal. Hold **🎙️ Hold to talk** to talk to the table live, like a walkie-talkie (up to 60 seconds at a time); let go to stop.
+- In the lobby, everyone can change their name and pick an animal. Hold **🎙️ Hold to talk** (or the Space bar) to talk to the table live, like a walkie-talkie (up to 60 seconds at a time); let go to stop. Tap a sticker (👻 Boo, 🤥 Liar!, 👏 Good call, 😇 I never lie, 😏 Heheheh, 😡 Angry) to show it next to your name; everyone hears it spoken.
 - Turns go in the order of the lobby's player list. Seats are shuffled when players join and before each rematch; the host can drag players (or use ↑ ↓) to change it.
 
 ## Files

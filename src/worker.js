@@ -45,6 +45,7 @@ export class Hub extends DurableObject {
     this.dirtyRooms = new Set(); this.goneRooms = new Set(); this.dirtySess = new Set();
     this.hits = new WeakMap();
     this.voiceHits = new WeakMap(); // ws -> times of recent live-voice frames (rate limit; not saved)
+    this.stickerAt = new Map(); // pid -> time of last sticker (rate limit; not saved)
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
     ctx.blockConcurrencyWhile(async () => {
       for (const [k, v] of await ctx.storage.list()) {
@@ -233,6 +234,15 @@ export class Hub extends DurableObject {
     const hostOnly = () => { if (!isHost) { err('Only the host can do that.'); return false; } return true; };
 
     switch (m.t) {
+      case 'sticker': {
+        // Shown to everyone in the room (sender included), never stored. 6 = STICKERS.length in public/index.html.
+        if (!(Number.isInteger(m.i) && m.i >= 0 && m.i < 6)) return;
+        const now = Date.now();
+        if (now - (this.stickerAt.get(sess.pid) || 0) < 1500) return;
+        this.stickerAt.set(sess.pid, now);
+        for (const s2 of this.socketsIn(room.code)) this.send(s2, { t: 'sticker', from: sess.pid, i: m.i });
+        return;
+      }
       case 'leave':
         return this.removeFromRoom(room, sess.pid, 'left the match');
       case 'settings': {

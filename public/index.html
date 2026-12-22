@@ -32,8 +32,12 @@ header{border-bottom:1px solid var(--line);background:#0b0c0e}
 .top{display:flex;align-items:center;gap:12px;max-width:1100px;margin:0 auto;padding:10px 16px;min-height:56px}
 .top b{font-size:20px;letter-spacing:.01em}
 .top span{color:var(--dim);font-size:14px}
-main{max-width:1100px;margin:0 auto;padding:16px 16px 88px}
+main{max-width:1100px;margin:0 auto;padding:16px 16px 148px}
 #mic{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:fixed;right:16px;bottom:16px;z-index:40;min-height:52px;padding:0 18px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+#stickers{position:fixed;right:16px;bottom:76px;z-index:40;display:flex;gap:6px}
+#stickers button{min-height:44px;width:44px;padding:0;font-size:22px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.stk{display:inline-block;background:#fff;color:#111;border-radius:12px;padding:1px 8px;font-size:14px;font-weight:600;white-space:nowrap;animation:pop .25s ease-out}
+@keyframes pop{from{transform:scale(.3)}}
 #mic.rec{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 .talking{animation:talk .7s ease-in-out infinite alternate}
 @keyframes talk{to{opacity:.3}}
@@ -201,6 +205,7 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 88px}
   </div>
 </section>
 </main>
+<div id="stickers" hidden role="group" aria-label="Stickers"></div>
 <button id="mic" hidden aria-pressed="false">🎙️ Hold to talk</button>
 
 <style>
@@ -268,7 +273,7 @@ const ls = {
 };
 
 const S = { view: 'load', pid: null, code: null, game: null, hand: [], pending: false, err: '', sel: new Set(), hide: new Set(),
-  conn: 'connecting', fxInit: false, seenReveal: null, welcomed: false, talk: new Set() };
+  conn: 'connecting', fxInit: false, seenReveal: null, welcomed: false, talk: new Set(), stick: {} };
 let ws = null, retry = 0, endArm = 0, errTimer = 0;
 
 /* ---------- connection ---------- */
@@ -326,6 +331,7 @@ function handle(m) {
     return;
   }
   if (m.t === 'pong') return;
+  if (m.t === 'sticker') return showSticker(m);
   if (m.t === 'state') return onState(m);
   if (m.t === 'error') {
     S.pending = false; S.hide = new Set();
@@ -365,7 +371,18 @@ const meP = () => S.game && S.game.players.find(p => p.id === S.pid);
 const pname = id => { const p = S.game && S.game.players.find(x => x.id === id); return p ? p.name : 'Someone'; };
 const ANIMALS = ['🦊', '🐻', '🐼', '🐸', '🐯', '🦁', '🐨', '🐷', '🐵', '🐰', '🐮', '🐔']; // same list as src/worker.js
 const avatar = p => `<span class="avatar" aria-hidden="true">${esc((p && p.a) || '🐾')}</span>`;
-const talking = id => S.talk.has(id) ? ' <span class="talking" title="Speaking">🔊</span>' : '';
+const talking = id => (S.talk.has(id) ? ' <span class="talking" title="Speaking">🔊</span>' : '') + (id in S.stick ? ` <span class="stk">${STICKERS[S.stick[id]].e} ${STICKERS[S.stick[id]].t}</span>` : '');
+// Stickers: [emoji, label, what the browser's voice says, pitch, rate]. The server only checks the index (0–5).
+const STICKERS = [['👻', 'Boo', 'Boooooo!', 0.6, 0.7], ['🤥', 'Liar!', 'Liar!', 1.2, 1.1], ['👏', 'Good call', 'Good call!', 1, 1],
+  ['😇', 'I never lie', 'I never lie.', 1.4, 0.9], ['😏', 'Heheheh', 'Heh heh heh heh.', 1.6, 1.2], ['😡', 'Angry', 'Grrrrr!', 0.3, 0.8]]
+  .map(([e, t, say, pitch, rate]) => ({ e, t, say, pitch, rate }));
+const stickT = {};
+function showSticker(m) {
+  const k = STICKERS[m.i]; if (!k) return;
+  S.stick[m.from] = m.i; render();
+  clearTimeout(stickT[m.from]); stickT[m.from] = setTimeout(() => { delete S.stick[m.from]; render(); }, 3000);
+  if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(k.say); u.pitch = k.pitch; u.rate = k.rate; speechSynthesis.speak(u); }
+}
 const isOn = id => !!(S.game && (S.game.online || []).includes(id));
 
 function render() {
@@ -517,7 +534,12 @@ function cylinder(state, n) {
 // Touch only counts as a gesture on release, so listen for click/touchend, not just pointerdown.
 let actx = null;
 const audio = () => { try { actx = actx || new AudioContext(); return actx.resume().then(() => actx); } catch { return Promise.reject(); } };
-for (const ev of ['pointerdown', 'click', 'touchend', 'keydown']) document.addEventListener(ev, () => audio().catch(() => {}), { capture: true, passive: true });
+// iOS only lets the page speak after it has spoken once inside a tap, so speak nothing on the first one.
+let ttsOk = false;
+for (const ev of ['pointerdown', 'click', 'touchend', 'keydown']) document.addEventListener(ev, () => {
+  audio().catch(() => {});
+  if (!ttsOk && window.speechSynthesis) { ttsOk = true; speechSynthesis.speak(new SpeechSynthesisUtterance('')); }
+}, { capture: true, passive: true });
 function sfx(draw) {
   const asked = performance.now();
   audio().then(() => {
@@ -590,7 +612,7 @@ const MIC_MAX = 60000, RATE = 16000;
 let rec = null, recT = 0, holding = false, starting = false;
 function renderMic() {
   const b = $('mic');
-  b.hidden = S.view !== 'lobby' && S.view !== 'game';
+  b.hidden = $('stickers').hidden = S.view !== 'lobby' && S.view !== 'game';
   b.classList.toggle('rec', !!rec);
   b.setAttribute('aria-pressed', String(!!rec));
   b.textContent = rec ? `● Live · ${Math.max(0, Math.ceil((MIC_MAX - (Date.now() - rec.at)) / 1000))}s · release to stop` : '🎙️ Hold to talk';
@@ -636,12 +658,18 @@ function playVoice(buf) {
   clearTimeout(voiceT[from]);
   voiceT[from] = setTimeout(() => { S.talk.delete(from); render(); }, (voiceEnd[from] - actx.currentTime) * 1000 + 300);
 }
+$('stickers').innerHTML = STICKERS.map((k, i) => `<button data-sticker="${i}" title="${k.t}" aria-label="${k.t}">${k.e}</button>`).join('');
+$('stickers').addEventListener('click', e => { const b = e.target.closest('[data-sticker]'); if (b && !tx({ t: 'sticker', i: +b.dataset.sticker })) setErr('Not connected right now. Reconnecting…'); });
 function micUp() { holding = false; if (rec) rec.stop(); }
 const mic = $('mic');
 mic.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); mic.setPointerCapture(e.pointerId); micDown(); });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) mic.addEventListener(ev, micUp);
-mic.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); micDown(); } });
-mic.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') micUp(); });
+mic.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); micDown(); } });
+mic.addEventListener('keyup', e => { if (e.key === 'Enter') micUp(); });
+// Hold Space anywhere to talk, unless typing in a field. preventDefault on both keys stops Space from also pressing a focused button or scrolling.
+const spaceTalk = e => e.code === 'Space' && !mic.hidden && !e.target.closest('input, textarea, select, [contenteditable]');
+document.addEventListener('keydown', e => { if (!spaceTalk(e)) return; e.preventDefault(); if (!e.repeat) micDown(); });
+document.addEventListener('keyup', e => { if (!spaceTalk(e)) return; e.preventDefault(); micUp(); });
 mic.addEventListener('contextmenu', e => e.preventDefault()); // long-press menu on phones
 addEventListener('blur', micUp);
 
