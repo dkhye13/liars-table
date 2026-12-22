@@ -6,7 +6,7 @@ const Engine = (() => {
   const ALPH = 'abcdefghjkmnpqrstuvwxyz23456789';
   const rid = () => Array.from({ length: 8 }, () => ALPH[rnd(ALPH.length)]).join('');
   const makeDeck = () => { const d = []; for (const r of RANKS) for (let i = 0; i < 6; i++) d.push(r); d.push('J', 'J', 'D'); return d; };
-  // D = Devil: counts as the target, but if it is called, every living player pulls the trigger.
+  // D = Devil: counts as the target. If an honest play holding it is called, every living player except whoever played it pulls the trigger.
   const ok = (r, t) => r === t || r === 'J' || r === 'D';
   const P = (g, id) => g.players.find(p => p.id === id);
   const nm = (g, id) => (P(g, id) || {}).name || 'Someone';
@@ -89,8 +89,8 @@ const Engine = (() => {
       const liar = P(g, g.last.by);
       const ranks = s.last.map(c => c.r);
       const truthful = ranks.every(r => ok(r, g.target));
-      const devil = ranks.includes('D');
-      log(g, `${me.name} calls liar on ${liar.name}. Cards: ${ranks.join(' ')}. ${devil ? 'The Devil card! Everyone pulls the trigger.' : truthful ? 'All true!' : 'It was a lie!'}`);
+      const devil = truthful && ranks.includes('D'); // a Devil mixed into a lie is just a lie
+      log(g, `${me.name} calls liar on ${liar.name}. Cards: ${ranks.join(' ')}. ${devil ? `The Devil card! Everyone but ${liar.name} pulls the trigger.` : truthful ? 'All true!' : 'It was a lie!'}`);
       const shoot = p => {
         const hit = loaded(s, p.id, p.pulls), pull = ++p.pulls;
         if (hit) {
@@ -102,14 +102,14 @@ const Engine = (() => {
         }
         return { loser: p.id, hit, out: !p.alive, lives: p.lives, pull };
       };
-      const shots = devil ? alive(g).map(shoot) : [shoot(truthful ? me : liar)];
+      const shots = devil ? alive(g).filter(p => p.id !== liar.id).map(shoot) : [shoot(truthful ? me : liar)];
       g.reveal = { id: rid(), by: liar.id, caller: pid, cards: ranks, target: g.target, truthful, devil, shots, chambers: ch(g), ...shots[0] };
       const al = alive(g);
       if (al.length <= 1) {
         g.status = 'over'; g.winner = al[0] ? al[0].id : null; g.turn = null; g.last = null;
         s.hands = {}; s.last = [];
         for (const p of g.players) p.cards = 0;
-        log(g, g.winner ? `${nm(g, g.winner)} wins the game!` : 'Nobody survives. No winner.');
+        log(g, `${nm(g, g.winner)} wins the game!`);
         return { hands: g.players.map(p => p.id) };
       }
       deal(g, s, devil ? pid : shots[0].loser);

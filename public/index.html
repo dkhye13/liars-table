@@ -65,7 +65,7 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 88px}
     <ul class="small">
       <li>21 cards: six each of A, K, Q, two Jokers and one Devil. Everyone gets 5.</li>
       <li>Each round has a target rank. On your turn, play 1–3 cards face down and claim they are the target. Jokers and the Devil count as any rank.</li>
-      <li>Or call liar on the previous player. The cards are revealed: if any card is wrong, the player who played them pulls the trigger; if all match, the caller does. If the Devil is among them, everyone pulls the trigger.</li>
+      <li>Or call liar on the previous player. The cards are revealed: if any card is wrong, the player who played them pulls the trigger; if all match, the caller does. If the play was honest and the Devil is among them, everyone except the player who played it pulls the trigger.</li>
       <li>Each player has a revolver (by default one bullet in six chambers). A hit costs a life and the gun is reloaded. Lose every life and you're out. Last player standing wins.</li>
       <li>The host sets lives, chambers, bullets and the turn order in the lobby, and can end a match at any time.</li>
       <li>No account needed: create a room, send the link, and everyone plays from their own browser.</li>
@@ -422,7 +422,7 @@ function renderGame() {
   const myTurn = g.status === 'playing' && g.turn === S.pid;
   const hand = g.status === 'playing' && me && me.alive ? S.hand.filter(c => !S.hide.has(c.id)) : null;
   let st = '', sub = '';
-  if (g.status === 'over') { st = 'Game over'; sub = g.winner ? `${pname(g.winner)} wins.` : 'Nobody survived.'; }
+  if (g.status === 'over') { st = 'Game over'; sub = `${pname(g.winner)} wins.`; }
   else if (!me.alive) { st = 'You are out'; sub = `Waiting for ${pname(g.turn)}.`; }
   else if (myTurn) {
     st = 'Your turn';
@@ -482,15 +482,15 @@ function renderGame() {
   if (rv) {
     lb += `<div class="box" style="margin-top:10px"><div><b>${esc(pname(rv.caller))}</b> called liar on <b>${esc(pname(rv.by))}</b> (target ${esc(rv.target)}):</div>
       <div class="cards">${revCards(rv)}</div>
-      <div>${rv.devil ? `The Devil card! Everyone pulled the trigger: <b>${esc(shotsTxt(rv))}</b>` : `${rv.truthful ? 'All true.' : 'A lie!'} ${esc(pname(rv.loser))} pulled the trigger: <b>${rv.hit ? (rv.out ? 'BANG, eliminated.' : 'BANG, lost a life.') : 'click, safe.'}</b>`}</div></div>`;
+      <div>${rv.devil ? `The Devil card! Everyone but ${esc(pname(rv.by))} pulled the trigger: <b>${esc(shotsTxt(rv))}</b>` : `${rv.truthful ? 'All true.' : 'A lie!'} ${esc(pname(rv.loser))} pulled the trigger: <b>${rv.hit ? (rv.out ? 'BANG, eliminated.' : 'BANG, lost a life.') : 'click, safe.'}</b>`}</div></div>`;
   }
   $('lastbox').innerHTML = lb;
 
   const ob = $('overbox');
   ob.hidden = g.status !== 'over';
   if (g.status === 'over') {
-    ob.innerHTML = `<div class="win">${!g.winner ? 'Nobody wins!' : g.winner === S.pid ? 'You win!' : esc(pname(g.winner)) + ' wins!'}</div>
-      <p class="dim small" style="margin:6px 0 12px">${g.winner ? 'Last player standing' : 'The Devil took everyone'} after ${g.round} round${g.round === 1 ? '' : 's'}.</p>
+    ob.innerHTML = `<div class="win">${g.winner === S.pid ? 'You win!' : esc(pname(g.winner)) + ' wins!'}</div>
+      <p class="dim small" style="margin:6px 0 12px">Last player standing after ${g.round} round${g.round === 1 ? '' : 's'}.</p>
       <div class="row">${isHost() ? '<button class="pri" data-do="reset">Back to lobby for a rematch</button>' : '<span class="dim small">The host can start a rematch.</span>'}<button data-do="leave">Leave room</button></div>`;
   }
   $('log').innerHTML = (g.log || []).slice().reverse().map(t => `<li>${esc(t)}</li>`).join('');
@@ -556,7 +556,7 @@ function playFx(rv) {
   $('fxin').innerHTML = head + scene + `<div class="stage" id="fxstage"></div><div class="hint">Tap anywhere to skip</div>`;
   const stage = inner => { $('fxstage').innerHTML = inner; };
   $('fx').hidden = false;
-  const aim = rv.devil ? 'Everyone pulls the trigger…' : self ? `${C} ${meC ? 'turn' : 'turns'} the gun on ${meC ? 'yourself' : 'themselves'}…` : `${C} ${meC ? 'take' : 'takes'} aim at ${rv.by === S.pid ? 'you' : pname(rv.by)}…`;
+  const aim = rv.devil ? `Everyone but ${rv.by === S.pid ? 'you' : pname(rv.by)} pulls the trigger…` : self ? `${C} ${meC ? 'turn' : 'turns'} the gun on ${meC ? 'yourself' : 'themselves'}…` : `${C} ${meC ? 'take' : 'takes'} aim at ${rv.by === S.pid ? 'you' : pname(rv.by)}…`;
   stage(`<div class="sub">${esc(aim)}</div>${cylinder('spin', rv.chambers)}`);
   const at = (ms, fn) => fxT.push(setTimeout(fn, ms));
   ['3', '2', '1'].forEach((n, i) => at(1800 + i * 850, () => (beepSound(i), stage(`${cylinder('spin', rv.chambers)}<div class="num">${n}</div>`))));
