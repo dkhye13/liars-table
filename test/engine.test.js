@@ -11,6 +11,16 @@ const assert = (c, m) => { if (!c) throw new Error(m); };
   Engine.toLobby(g, Engine.freshSecret('X'));
   assert(g.players.map(p => p.id).sort().join() === 'a,b,c', 'lobby shuffle keeps every player');
 }
+{ // a called Devil makes every living player pull the trigger
+  const g = Engine.fresh('X', 'a', null), s = Engine.freshSecret('X');
+  for (const id of ['a', 'b', 'c']) g.players.push({ id, name: id });
+  Engine.start(g, s);
+  const pid = g.turn, devil = { id: 'dv', r: 'D' };
+  s.hands[pid][0] = devil;
+  Engine.act(g, s, pid, { kind: 'play', ids: ['dv'] });
+  Engine.act(g, s, g.turn, { kind: 'call' });
+  assert(g.reveal.devil && g.reveal.shots.length === 3 && g.reveal.truthful, 'devil: everyone shoots');
+}
 let games = 0, calls = 0, quits = 0;
 for (let t = 0; t < 3000; t++) {
   const n = 2 + (t % 3), g = Engine.fresh('X', 'p0', null), s = Engine.freshSecret('X');
@@ -33,7 +43,8 @@ for (let t = 0; t < 3000; t++) {
     else { assert(canCall, `no legal move for ${pid}`); r = Engine.act(g, s, pid, { kind: 'call' }); calls++; }
     assert(!r.err, r.err);
   }
-  assert(g.players.filter(p => p.alive).length === 1 && g.winner, 'one winner');
+  const al = g.players.filter(p => p.alive);
+  assert(al.length === 1 ? g.winner === al[0].id : al.length === 0 && !g.winner, 'one winner, or nobody after a Devil call');
   games++;
 }
 console.log(`ok: ${games} games, ${calls} challenges, ${quits} mid-game quits, no rule violations`);

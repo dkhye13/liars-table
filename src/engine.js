@@ -5,7 +5,9 @@ const Engine = (() => {
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const ALPH = 'abcdefghjkmnpqrstuvwxyz23456789';
   const rid = () => Array.from({ length: 8 }, () => ALPH[rnd(ALPH.length)]).join('');
-  const makeDeck = () => { const d = []; for (const r of RANKS) for (let i = 0; i < 6; i++) d.push(r); d.push('J', 'J'); return d; };
+  const makeDeck = () => { const d = []; for (const r of RANKS) for (let i = 0; i < 6; i++) d.push(r); d.push('J', 'J', 'D'); return d; };
+  // D = Devil: counts as the target, but if it is called, every living player pulls the trigger.
+  const ok = (r, t) => r === t || r === 'J' || r === 'D';
   const P = (g, id) => g.players.find(p => p.id === id);
   const nm = (g, id) => (P(g, id) || {}).name || 'Someone';
   const log = (g, t) => { g.log = [...(g.log || []), t].slice(-60); };
@@ -86,29 +88,31 @@ const Engine = (() => {
       if (g.last.by === pid) return { err: 'You cannot challenge your own play' };
       const liar = P(g, g.last.by);
       const ranks = s.last.map(c => c.r);
-      const truthful = ranks.every(r => r === g.target || r === 'J');
-      const loser = truthful ? me : liar;
-      log(g, `${me.name} calls liar on ${liar.name}. Cards: ${ranks.join(' ')}. ${truthful ? 'All true!' : 'It was a lie!'}`);
-      const hit = loaded(s, loser.id, loser.pulls);
-      const pull = loser.pulls + 1;
-      loser.pulls++;
-      if (hit) {
-        loser.lives--; loser.pulls = 0; s.bullet[loser.id] = loadGun(g);
-        if (loser.lives <= 0) loser.alive = false;
-        log(g, `${loser.name} pulls the trigger… BANG. ${loser.alive ? livesTxt(loser.lives) + ' left; revolver reloaded.' : 'Eliminated.'}`);
-      } else {
-        log(g, `${loser.name} pulls the trigger… click. Empty chamber (${loser.pulls}/${ch(g)} pulled).`);
-      }
-      g.reveal = { id: rid(), by: liar.id, caller: pid, cards: ranks, target: g.target, truthful, loser: loser.id, hit, out: !loser.alive, lives: loser.lives, pull, chambers: ch(g) };
+      const truthful = ranks.every(r => ok(r, g.target));
+      const devil = ranks.includes('D');
+      log(g, `${me.name} calls liar on ${liar.name}. Cards: ${ranks.join(' ')}. ${devil ? 'The Devil card! Everyone pulls the trigger.' : truthful ? 'All true!' : 'It was a lie!'}`);
+      const shoot = p => {
+        const hit = loaded(s, p.id, p.pulls), pull = ++p.pulls;
+        if (hit) {
+          p.lives--; p.pulls = 0; s.bullet[p.id] = loadGun(g);
+          if (p.lives <= 0) p.alive = false;
+          log(g, `${p.name} pulls the trigger… BANG. ${p.alive ? livesTxt(p.lives) + ' left; revolver reloaded.' : 'Eliminated.'}`);
+        } else {
+          log(g, `${p.name} pulls the trigger… click. Empty chamber (${p.pulls}/${ch(g)} pulled).`);
+        }
+        return { loser: p.id, hit, out: !p.alive, lives: p.lives, pull };
+      };
+      const shots = devil ? alive(g).map(shoot) : [shoot(truthful ? me : liar)];
+      g.reveal = { id: rid(), by: liar.id, caller: pid, cards: ranks, target: g.target, truthful, devil, shots, chambers: ch(g), ...shots[0] };
       const al = alive(g);
       if (al.length <= 1) {
         g.status = 'over'; g.winner = al[0] ? al[0].id : null; g.turn = null; g.last = null;
         s.hands = {}; s.last = [];
         for (const p of g.players) p.cards = 0;
-        log(g, `${nm(g, g.winner)} wins the game!`);
+        log(g, g.winner ? `${nm(g, g.winner)} wins the game!` : 'Nobody survives. No winner.');
         return { hands: g.players.map(p => p.id) };
       }
-      deal(g, s, loser.id);
+      deal(g, s, devil ? pid : shots[0].loser);
       return { hands: g.players.map(p => p.id) };
     }
     return { err: 'Unknown action' };

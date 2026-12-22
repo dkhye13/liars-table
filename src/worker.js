@@ -44,7 +44,7 @@ export class Hub extends DurableObject {
     this.byPid = new Map();
     this.dirtyRooms = new Set(); this.goneRooms = new Set(); this.dirtySess = new Set();
     this.hits = new WeakMap();
-    this.voiceAt = new Map(); // pid -> time of last voice clip (rate limit; not saved)
+    this.voiceHits = new WeakMap(); // ws -> times of recent live-voice frames (rate limit; not saved)
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
     ctx.blockConcurrencyWhile(async () => {
       for (const [k, v] of await ctx.storage.list()) {
@@ -122,6 +122,7 @@ export class Hub extends DurableObject {
   /* ---------- socket events ---------- */
   async webSocketMessage(ws, data) {
     const now = Date.now();
+    if (typeof data !== 'string') return this.voice(ws, data, now);
     const h = (this.hits.get(ws) || []).filter(t => now - t < 10000);
     if (h.length >= 50) return this.send(ws, { t: 'error', msg: 'Too many actions. Slow down a little.' });
     h.push(now); this.hits.set(ws, h);
@@ -130,6 +131,18 @@ export class Hub extends DurableObject {
     if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
     try { this.onMsg(ws, m); } catch (e) { console.error(e); this.send(ws, { t: 'error', msg: 'Something went wrong on the server.' }); }
     await this.save();
+  }
+  // Live voice: binary frames of 16 kHz 16-bit PCM, relayed to everyone else in the room as
+  // [pid length][pid][pcm]. Never stored. ponytail: relayed through the server, not peer-to-peer; WebRTC if latency matters.
+  voice(ws, data, now) {
+    const { pid, code } = this.att(ws);
+    if (!pid || !code || data.byteLength > 8000 || data.byteLength % 2) return;
+    const h = (this.voiceHits.get(ws) || []).filter(t => now - t < 1000);
+    if (h.length >= 30) return;
+    h.push(now); this.voiceHits.set(ws, h);
+    const id = new TextEncoder().encode(pid), out = new Uint8Array(1 + id.length + data.byteLength);
+    out[0] = id.length; out.set(id, 1); out.set(new Uint8Array(data), 1 + id.length);
+    for (const s2 of this.socketsIn(code)) if (this.att(s2).pid !== pid) try { s2.send(out); } catch {}
   }
   async webSocketClose(ws) { await this.dropSocket(ws); }
   async webSocketError(ws) { await this.dropSocket(ws); }
@@ -234,17 +247,6 @@ export class Hub extends DurableObject {
         if (g.players.some(p => p.a === m.a && p.id !== sess.pid)) return err('Someone else already has that animal.');
         g.players.find(p => p.id === sess.pid).a = m.a;
         break;
-      }
-      case 'voice': {
-        // Walkie-talkie clip: relayed to everyone else in the room, never stored.
-        const mime = String(m.mime || ''), data = m.data;
-        if (!/^audio\/(webm|mp4|ogg|aac|mpeg)(;\s*codecs="?[\w.]+"?)?$/.test(mime)) return err('Unsupported audio format.');
-        if (typeof data !== 'string' || !data || data.length > 300000 || !/^[A-Za-z0-9+/]+=*$/.test(data)) return err('That voice clip is too long.');
-        const now = Date.now();
-        if (now - (this.voiceAt.get(sess.pid) || 0) < 1500) return err('Wait a moment before sending another clip.');
-        this.voiceAt.set(sess.pid, now);
-        for (const s2 of this.socketsIn(room.code)) if (this.att(s2).pid !== sess.pid) this.send(s2, { t: 'voice', from: sess.pid, mime, data });
-        return;
       }
       case 'order': {
         if (!hostOnly()) return;

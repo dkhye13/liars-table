@@ -33,7 +33,7 @@ header{border-bottom:1px solid var(--line);background:#0b0c0e}
 .top b{font-size:20px;letter-spacing:.01em}
 .top span{color:var(--dim);font-size:14px}
 main{max-width:1100px;margin:0 auto;padding:16px 16px 88px}
-#mic{position:fixed;right:16px;bottom:16px;z-index:40;min-height:52px;padding:0 18px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+#mic{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:fixed;right:16px;bottom:16px;z-index:40;min-height:52px;padding:0 18px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
 #mic.rec{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 .talking{animation:talk .7s ease-in-out infinite alternate}
 @keyframes talk{to{opacity:.3}}
@@ -63,9 +63,9 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 88px}
   <div class="panel" id="rules">
     <h2>How it works</h2>
     <ul class="small">
-      <li>20 cards: six each of A, K, Q plus two Jokers. Everyone gets 5.</li>
-      <li>Each round has a target rank. On your turn, play 1–3 cards face down and claim they are the target. Jokers count as any rank.</li>
-      <li>Or call liar on the previous player. The cards are revealed: if any card is wrong, the player who played them pulls the trigger; if all match, the caller does.</li>
+      <li>21 cards: six each of A, K, Q, two Jokers and one Devil. Everyone gets 5.</li>
+      <li>Each round has a target rank. On your turn, play 1–3 cards face down and claim they are the target. Jokers and the Devil count as any rank.</li>
+      <li>Or call liar on the previous player. The cards are revealed: if any card is wrong, the player who played them pulls the trigger; if all match, the caller does. If the Devil is among them, everyone pulls the trigger.</li>
       <li>Each player has a revolver (by default one bullet in six chambers). A hit costs a life and the gun is reloaded. Lose every life and you're out. Last player standing wins.</li>
       <li>The host sets lives, chambers, bullets and the turn order in the lobby, and can end a match at any time.</li>
       <li>No account needed: create a room, send the link, and everyone plays from their own browser.</li>
@@ -201,7 +201,7 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 88px}
   </div>
 </section>
 </main>
-<button id="mic" hidden aria-pressed="false">🎙️ Tap to speak</button>
+<button id="mic" hidden aria-pressed="false">🎙️ Hold to talk</button>
 
 <style>
 #fx{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(6,7,9,.92);padding:16px;cursor:pointer}
@@ -283,7 +283,8 @@ function connect() {
   try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); }
   catch { return retryLater(); }
   ws.onopen = () => { retry = 0; S.conn = 'open'; renderConn(); tx({ t: 'hello', token: ls.get('lt-token') || '' }); };
-  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } handle(m); };
+  ws.binaryType = 'arraybuffer';
+  ws.onmessage = e => { if (typeof e.data !== 'string') return playVoice(e.data); let m; try { m = JSON.parse(e.data); } catch { return; } handle(m); };
   ws.onclose = () => { ws = null; S.conn = 'closed'; S.pending = false; S.hide = new Set(); renderConn(); render(); retryLater(); };
 }
 function retryLater() { setTimeout(connect, Math.min(8000, 400 * 2 ** retry++)); }
@@ -322,7 +323,6 @@ function handle(m) {
     return;
   }
   if (m.t === 'pong') return;
-  if (m.t === 'voice') return playVoice(m);
   if (m.t === 'state') return onState(m);
   if (m.t === 'error') {
     S.pending = false; S.hide = new Set();
@@ -406,7 +406,10 @@ function renderLobby() {
 }
 
 function hearts(p) { return '♥'.repeat(Math.max(0, p.lives)) + '♡'.repeat(Math.max(0, (S.game.lives || 0) - p.lives)); }
-const cardFace = r => r === 'J' ? '★<small>Joker</small>' : r;
+const cardFace = r => r === 'J' ? '★<small>Joker</small>' : r === 'D' ? '😈<small>Devil</small>' : r;
+const cardName = r => r === 'J' ? 'Joker' : r === 'D' ? 'Devil' : r;
+const revCards = rv => (rv.cards || []).map(r => `<b class="${r === rv.target || r === 'J' || r === 'D' ? '' : 'bad'}">${r === 'J' ? '★' : r === 'D' ? '😈' : esc(r)}</b>`).join('');
+const shotsTxt = rv => (rv.shots || []).map(x => `${pname(x.loser)}: ${x.hit ? (x.out ? 'BANG, eliminated' : 'BANG') : 'click'}`).join(' · ');
 
 function renderGame() {
   const g = S.game; if (!g) return;
@@ -419,7 +422,7 @@ function renderGame() {
   const myTurn = g.status === 'playing' && g.turn === S.pid;
   const hand = g.status === 'playing' && me && me.alive ? S.hand.filter(c => !S.hide.has(c.id)) : null;
   let st = '', sub = '';
-  if (g.status === 'over') { st = 'Game over'; sub = `${pname(g.winner)} wins.`; }
+  if (g.status === 'over') { st = 'Game over'; sub = g.winner ? `${pname(g.winner)} wins.` : 'Nobody survived.'; }
   else if (!me.alive) { st = 'You are out'; sub = `Waiting for ${pname(g.turn)}.`; }
   else if (myTurn) {
     st = 'Your turn';
@@ -460,7 +463,7 @@ function renderGame() {
   else S.sel.clear();
   const canAct = myTurn && !S.pending && S.conn === 'open';
   $('hand').innerHTML = !hand ? '<span class="dim small">No cards.</span>'
-    : hand.length ? hand.map(c => `<button class="card${c.r === 'J' ? ' j' : ''}" data-card="${esc(c.id)}" aria-pressed="${S.sel.has(c.id)}" ${canAct ? '' : 'disabled'} aria-label="${c.r === 'J' ? 'Joker' : esc(c.r)}">${cardFace(esc(c.r))}</button>`).join('')
+    : hand.length ? hand.map(c => `<button class="card${c.r === 'J' || c.r === 'D' ? ' j' : ''}" data-card="${esc(c.id)}" aria-pressed="${S.sel.has(c.id)}" ${canAct ? '' : 'disabled'} aria-label="${esc(cardName(c.r))}">${cardFace(esc(c.r))}</button>`).join('')
     : '<span class="dim small">No cards left.</span>';
   const n = S.sel.size;
   $('selinfo').textContent = hand && hand.length ? (n ? `${n} selected · your claim: ${n} × ${g.target}` : 'Select 1–3 cards') : '';
@@ -478,16 +481,16 @@ function renderGame() {
   else if (g.status === 'playing') lb += `<p style="margin:0" class="dim">No cards played yet this round.</p>`;
   if (rv) {
     lb += `<div class="box" style="margin-top:10px"><div><b>${esc(pname(rv.caller))}</b> called liar on <b>${esc(pname(rv.by))}</b> (target ${esc(rv.target)}):</div>
-      <div class="cards">${rv.cards.map(r => `<b class="${r === rv.target || r === 'J' ? '' : 'bad'}">${r === 'J' ? '★' : esc(r)}</b>`).join('')}</div>
-      <div>${rv.truthful ? 'All true.' : 'A lie!'} ${esc(pname(rv.loser))} pulled the trigger: <b>${rv.hit ? (rv.out ? 'BANG, eliminated.' : 'BANG, lost a life.') : 'click, safe.'}</b></div></div>`;
+      <div class="cards">${revCards(rv)}</div>
+      <div>${rv.devil ? `The Devil card! Everyone pulled the trigger: <b>${esc(shotsTxt(rv))}</b>` : `${rv.truthful ? 'All true.' : 'A lie!'} ${esc(pname(rv.loser))} pulled the trigger: <b>${rv.hit ? (rv.out ? 'BANG, eliminated.' : 'BANG, lost a life.') : 'click, safe.'}</b>`}</div></div>`;
   }
   $('lastbox').innerHTML = lb;
 
   const ob = $('overbox');
   ob.hidden = g.status !== 'over';
   if (g.status === 'over') {
-    ob.innerHTML = `<div class="win">${g.winner === S.pid ? 'You win!' : esc(pname(g.winner)) + ' wins!'}</div>
-      <p class="dim small" style="margin:6px 0 12px">Last player standing after ${g.round} round${g.round === 1 ? '' : 's'}.</p>
+    ob.innerHTML = `<div class="win">${!g.winner ? 'Nobody wins!' : g.winner === S.pid ? 'You win!' : esc(pname(g.winner)) + ' wins!'}</div>
+      <p class="dim small" style="margin:6px 0 12px">${g.winner ? 'Last player standing' : 'The Devil took everyone'} after ${g.round} round${g.round === 1 ? '' : 's'}.</p>
       <div class="row">${isHost() ? '<button class="pri" data-do="reset">Back to lobby for a rematch</button>' : '<span class="dim small">The host can start a rematch.</span>'}<button data-do="leave">Leave room</button></div>`;
   }
   $('log').innerHTML = (g.log || []).slice().reverse().map(t => `<li>${esc(t)}</li>`).join('');
@@ -542,27 +545,32 @@ function playFx(rv) {
   closeFx();
   const you = rv.loser === S.pid, L = you ? 'You' : pname(rv.loser);
   const head = `<div class="who">${esc(pname(rv.caller))} calls liar on ${esc(pname(rv.by))}!</div>
-    <div class="cards">${(rv.cards || []).map(r => `<b class="${r === rv.target || r === 'J' ? '' : 'bad'}">${r === 'J' ? '★' : esc(r)}</b>`).join('')}</div>
-    <div class="verdict ${rv.truthful ? '' : 'lie'}">${rv.truthful ? `All true: ${esc(rv.target)} or Joker.` : 'It was a lie!'}</div>`;
+    <div class="cards">${revCards(rv)}</div>
+    <div class="verdict ${rv.truthful && !rv.devil ? '' : 'lie'}">${rv.devil ? 'The Devil card! 😈' : rv.truthful ? `All true: ${esc(rv.target)} or Joker.` : 'It was a lie!'}</div>`;
   // Scene: a caught liar gets shot by the caller; a failed call and the caller turns the gun on themselves.
   const self = rv.truthful, meC = rv.caller === S.pid, C = meC ? 'You' : pname(rv.caller);
   const pl = id => (S.game && S.game.players.find(x => x.id === id)) || {};
   const fig = (id, cls) => `<div class="fig ${cls}">${avatar(pl(id))}<span>${esc(id === S.pid ? 'You' : pname(id))}</span></div>`;
   const gun = `<div class="gunw">${GUN}<i class="muzzle"></i></div>`;
-  const scene = `<div class="duel${self ? ' self' : ''}" id="duel">${self ? gun + fig(rv.caller, 'victim') : fig(rv.caller, 'shooter') + gun + fig(rv.by, 'victim')}</div>`;
+  const scene = rv.devil ? '' : `<div class="duel${self ? ' self' : ''}" id="duel">${self ? gun + fig(rv.caller, 'victim') : fig(rv.caller, 'shooter') + gun + fig(rv.by, 'victim')}</div>`;
   $('fxin').innerHTML = head + scene + `<div class="stage" id="fxstage"></div><div class="hint">Tap anywhere to skip</div>`;
   const stage = inner => { $('fxstage').innerHTML = inner; };
   $('fx').hidden = false;
-  const aim = self ? `${C} ${meC ? 'turn' : 'turns'} the gun on ${meC ? 'yourself' : 'themselves'}…` : `${C} ${meC ? 'take' : 'takes'} aim at ${rv.by === S.pid ? 'you' : pname(rv.by)}…`;
+  const aim = rv.devil ? 'Everyone pulls the trigger…' : self ? `${C} ${meC ? 'turn' : 'turns'} the gun on ${meC ? 'yourself' : 'themselves'}…` : `${C} ${meC ? 'take' : 'takes'} aim at ${rv.by === S.pid ? 'you' : pname(rv.by)}…`;
   stage(`<div class="sub">${esc(aim)}</div>${cylinder('spin', rv.chambers)}`);
   const at = (ms, fn) => fxT.push(setTimeout(fn, ms));
   ['3', '2', '1'].forEach((n, i) => at(1800 + i * 850, () => (beepSound(i), stage(`${cylinder('spin', rv.chambers)}<div class="num">${n}</div>`))));
+  const boom = () => { bangSound(); const f = document.createElement('div'); f.className = 'flash'; document.body.appendChild(f); at(1100, () => f.remove()); };
   at(1800 + 3 * 850, () => {
+    if (rv.devil) {
+      const hit = rv.shots.some(x => x.hit);
+      hit ? boom() : clickSound();
+      stage(`${cylinder(hit ? 'hit' : 'empty', rv.chambers)}<div class="res ${hit ? 'bang' : 'click'}">${hit ? 'BANG!' : 'click.'}</div><div class="sub">${esc(shotsTxt(rv))}</div>`);
+      return at(3200, closeFx);
+    }
     $('duel').classList.add(rv.hit ? 'fire' : 'dry', rv.hit ? (rv.out ? 'dead' : 'hit') : 'safe');
     if (rv.hit) {
-      bangSound();
-      const f = document.createElement('div'); f.className = 'flash'; document.body.appendChild(f);
-      at(1100, () => f.remove());
+      boom();
       const what = rv.out ? (you ? 'You are eliminated.' : `${L} is eliminated.`) : `${L} ${you ? 'lose' : 'loses'} a life · ${rv.lives} left`;
       stage(`${cylinder('hit', rv.chambers)}<div class="res bang">BANG!</div><div class="sub">${esc(what)}</div>`);
     } else {
@@ -573,49 +581,66 @@ function playFx(rv) {
   });
 }
 
-/* ---------- walkie-talkie: tap to record, tap again to send (max 10 s) ---------- */
-const MIC_MAX = 10000;
-let rec = null, recT = 0;
+/* ---------- walkie-talkie: hold to talk live, release to stop (max 60 s) ---------- */
+// The mic is streamed as 16 kHz 16-bit PCM chunks over the room socket; listeners play each chunk as it arrives.
+const MIC_MAX = 60000, RATE = 16000;
+let rec = null, recT = 0, holding = false, starting = false;
 function renderMic() {
   const b = $('mic');
   b.hidden = S.view !== 'lobby' && S.view !== 'game';
   b.classList.toggle('rec', !!rec);
   b.setAttribute('aria-pressed', String(!!rec));
-  b.textContent = rec ? `● ${Math.max(0, Math.ceil((MIC_MAX - (Date.now() - rec.at)) / 1000))}s · tap to send` : '🎙️ Tap to speak';
+  b.textContent = rec ? `● Live · ${Math.max(0, Math.ceil((MIC_MAX - (Date.now() - rec.at)) / 1000))}s · release to stop` : '🎙️ Hold to talk';
 }
-async function micTap() {
-  if (rec) return rec.stop();
-  if (!navigator.mediaDevices || !window.MediaRecorder) return setErr('This browser cannot record voice clips.');
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch { return setErr('Microphone access is blocked. Allow it in your browser to send voice clips.'); }
-  const want = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
-  const r = new MediaRecorder(stream, want ? { mimeType: want, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 });
-  const chunks = [];
-  r.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  r.onstop = () => {
-    stream.getTracks().forEach(t => t.stop()); clearInterval(recT); rec = null; renderMic();
-    const mime = r.mimeType || want || 'audio/webm', blob = new Blob(chunks, { type: mime });
-    if (!blob.size || !S.code) return;
-    const fr = new FileReader();
-    fr.onload = () => { if (!tx({ t: 'voice', mime, data: String(fr.result).split(',')[1] })) setErr('Not connected right now. Reconnecting…'); };
-    fr.readAsDataURL(blob);
+async function micDown() {
+  holding = true;
+  if (rec || starting) return;
+  if (!navigator.mediaDevices) return setErr('This browser cannot use the microphone.');
+  let stream, ac;
+  starting = true;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); ac = await audio(); }
+  catch { if (stream) stream.getTracks().forEach(t => t.stop()); return setErr('Microphone access is blocked. Allow it in your browser to talk.'); }
+  finally { starting = false; }
+  if (!holding) return stream.getTracks().forEach(t => t.stop()); // released before the mic was ready
+  // ponytail: ScriptProcessor is deprecated but works everywhere with no separate worklet file; move to AudioWorklet if browsers drop it.
+  const src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(4096, 1, 1), step = ac.sampleRate / RATE;
+  proc.onaudioprocess = e => {
+    const x = e.inputBuffer.getChannelData(0), out = new Int16Array(Math.floor(x.length / step));
+    for (let i = 0; i < out.length; i++) { // downsample by averaging
+      const a = Math.floor(i * step), b = Math.floor((i + 1) * step);
+      let sum = 0; for (let j = a; j < b; j++) sum += x[j];
+      out[i] = Math.max(-1, Math.min(1, sum / (b - a))) * 32767;
+    }
+    if (ws && ws.readyState === 1) ws.send(out.buffer);
   };
-  rec = r; r.at = Date.now(); r.start();
-  recT = setInterval(() => { if (Date.now() - r.at >= MIC_MAX && r.state === 'recording') r.stop(); renderMic(); }, 250);
+  src.connect(proc); proc.connect(ac.destination); // must reach the output to run; it outputs silence
+  rec = { at: Date.now(), stop() { proc.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop()); clearInterval(recT); rec = null; renderMic(); } };
+  recT = setInterval(() => { if (Date.now() - rec.at >= MIC_MAX) rec.stop(); else renderMic(); }, 250);
   renderMic();
 }
-function playVoice(m) {
-  const done = () => { S.talk.delete(m.from); render(); };
-  S.talk.add(m.from); render();
-  const bytes = Uint8Array.from(atob(m.data), c => c.charCodeAt(0));
-  // Web Audio first (already unlocked by the player's taps, works on iOS); <audio> as a fallback.
-  Promise.race([audio(), new Promise((_, no) => setTimeout(no, 1000))])
-    .then(() => actx.decodeAudioData(bytes.buffer))
-    .then(buf => { const src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination); src.onended = done; src.start(); })
-    .catch(() => { const a = new Audio(`data:${m.mime};base64,${m.data}`); a.onended = a.onerror = done; a.play().catch(done); });
+const voiceEnd = {}, voiceT = {}; // per speaker: when their queued audio ends, and the timer that clears their 🔊
+function playVoice(buf) {
+  const n = new Uint8Array(buf)[0], from = new TextDecoder().decode(new Uint8Array(buf, 1, n));
+  const pcm = new Int16Array(buf.slice(1 + n));
+  if (!pcm.length) return;
+  actx = actx || new AudioContext();
+  const b = actx.createBuffer(1, pcm.length, RATE), d = b.getChannelData(0);
+  for (let i = 0; i < pcm.length; i++) d[i] = pcm[i] / 32768;
+  const src = actx.createBufferSource(); src.buffer = b; src.connect(actx.destination);
+  const t = Math.max(actx.currentTime + 0.15, voiceEnd[from] || 0); // queue back to back, with a small cushion for network jitter
+  src.start(t); voiceEnd[from] = t + b.duration;
+  if (!S.talk.has(from)) { S.talk.add(from); render(); }
+  clearTimeout(voiceT[from]);
+  voiceT[from] = setTimeout(() => { S.talk.delete(from); render(); }, (voiceEnd[from] - actx.currentTime) * 1000 + 300);
 }
-$('mic').addEventListener('click', micTap);
+function micUp() { holding = false; if (rec) rec.stop(); }
+const mic = $('mic');
+mic.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); mic.setPointerCapture(e.pointerId); micDown(); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) mic.addEventListener(ev, micUp);
+mic.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); micDown(); } });
+mic.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') micUp(); });
+mic.addEventListener('contextmenu', e => e.preventDefault()); // long-press menu on phones
+addEventListener('blur', micUp);
 
 /* ---------- events ---------- */
 $('fx').addEventListener('click', closeFx);
